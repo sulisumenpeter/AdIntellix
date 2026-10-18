@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
     if (!organizationId || organizationId === 'org-1' || organizationId === '00000000-0000-0000-0000-000000000000') {
       try {
         const { data } = await supabase?.auth?.getUser?.() || {};
-        const userId = data?.user?.id || req.headers.get('x-user-id');
+        const userId = data?.user?.id;
         if (userId && supabase?.from) {
           const { data: orgMembers } = await supabase.from('organization_members').select('organization_id').eq('user_id', userId).limit(1);
           if (orgMembers && orgMembers.length > 0) {

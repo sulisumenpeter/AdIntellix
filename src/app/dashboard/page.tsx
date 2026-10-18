@@ -5,12 +5,19 @@ import { headers } from 'next/headers'
 
 export default async function DashboardOverview() {
   const headersList = await headers();
-  const userId = headersList.get('x-user-id');
+  let userId = headersList.get('x-user-id');
+  const supabase = await createClient();
+
   if (!userId) {
-    redirect('/login')
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user?.id) {
+      userId = user.id;
+    }
   }
 
-  const supabase = await createClient()
+  if (!userId) {
+    redirect('/login');
+  }
 
   // Get user's orgs directly
   const { data: orgs } = await supabase
@@ -73,11 +80,20 @@ export default async function DashboardOverview() {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
-      <div>
-        <h3 className="text-2xl font-bold text-foreground">Overview</h3>
-        <p className="text-muted-fg mt-1">
-          {orgName} {projectsCount > 0 ? `• Project: ${firstProjectName}` : ''}
-        </p>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h3 className="text-2xl font-bold text-foreground">Overview</h3>
+          <p className="text-muted-fg mt-1">
+            {orgName} {projectsCount > 0 ? `• Project: ${firstProjectName}` : ''}
+          </p>
+        </div>
+        <Link 
+          href="/dashboard/projects" 
+          className="px-4 py-2 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 transition-colors shadow-sm flex items-center gap-2 text-sm"
+        >
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+          Create Project
+        </Link>
       </div>
 
       {!projectId ? (

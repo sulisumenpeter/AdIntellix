@@ -1,7 +1,6 @@
-import { requireOrganizationMember, requireProjectOwnership, requireResourceOwnership } from '../../../../lib/authorization';
+import { getSessionUser, requireOrganizationMember, requireProjectOwnership } from '../../../../lib/authorization';
 import { rateLimitRequest, RATE_LIMITS } from '../../../../lib/rate-limit';
 import { NextResponse } from 'next/server';
-import { createClient } from '../../../../lib/supabase/server';
 import { PatternDetectorService } from '../../../../lib/intelligence/pattern-detector';
 
 export async function GET(request: Request) {
@@ -11,11 +10,13 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Too Many Requests' }, { status: 429, headers: rateLimit.headers });
     }
 
-    
-      
-    const supabase = await createClient();
-    const userId = request.headers.get('x-user-id');
-    if (!userId) {
+    let userId: string;
+    let supabase: Awaited<ReturnType<typeof getSessionUser>>['supabase'];
+    try {
+      const session = await getSessionUser();
+      userId = session.user.id;
+      supabase = session.supabase;
+    } catch {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -28,16 +29,8 @@ export async function GET(request: Request) {
     }
 
     // Validate project/org access
-    const { data: project, error: projectError } = await supabase
-      .from('projects')
-      .select('id')
-      .eq('id', projectId)
-      .eq('organization_id', orgId)
-      .single();
-
-    if (projectError || !project) {
-      return NextResponse.json({ error: 'Project not found or unauthorized' }, { status: 403 });
-    }
+    await requireOrganizationMember(supabase, userId, orgId);
+    await requireProjectOwnership(supabase, projectId, orgId);
 
     const patterns = await PatternDetectorService.getPatterns(projectId, orgId);
     const longRunning = await PatternDetectorService.getLongRunningAds(projectId, orgId, 14); // e.g. 14 days minimum
@@ -48,6 +41,13 @@ export async function GET(request: Request) {
     });
 
   } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('Forbidden')) {
+      return NextResponse.json({ error: msg }, { status: 403 });
+    }
+    if (msg.includes('Unauthorized')) {
+      return NextResponse.json({ error: msg }, { status: 401 });
+    }
     console.error('Pattern fetch failed:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }

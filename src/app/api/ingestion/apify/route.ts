@@ -1,18 +1,53 @@
-import { requireOrganizationMember, requireProjectOwnership, requireResourceOwnership } from '../../../../lib/authorization';
+import { getSessionUser } from '../../../../lib/authorization';
 import { rateLimitRequest, RATE_LIMITS } from '../../../../lib/rate-limit';
 import { NextResponse } from 'next/server';
-import { createClient } from '../../../../lib/supabase/server';
+import { createAdminClient } from '../../../../lib/supabase/admin';
 import { createQueue, QUEUE_NAMES } from '../../../../lib/queue/client';
-import { ApifyIngestionJobData } from '../../../../lib/queue/apify-worker';
+import { ApifyIngestionJobData, runApifyIngestion } from '../../../../lib/queue/apify-worker';
 import { z } from 'zod';
 
+function normalizeAdsLibraryUrl(inputUrl: string): string {
+  if (!inputUrl || typeof inputUrl !== 'string') return inputUrl;
+  let url = inputUrl.trim();
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    url = `https://${url}`;
+  }
+
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+
+    // If it's already an ads library URL, ensure canonical https://www.facebook.com/ads/library
+    if ((host === 'facebook.com' || host.endsWith('.facebook.com')) && parsed.pathname.startsWith('/ads/library')) {
+      parsed.protocol = 'https:';
+      parsed.hostname = 'www.facebook.com';
+      return parsed.toString();
+    }
+
+    // If it's a general Facebook post, page, or profile URL (e.g. https://www.facebook.com/Nike/posts/...)
+    if (host === 'facebook.com' || host.endsWith('.facebook.com')) {
+      const segments = parsed.pathname.split('/').filter(Boolean);
+      const nonBrandSegments = ['pages', 'watch', 'groups', 'events', 'share', 'photo', 'story'];
+      let brand = segments[0];
+      if (brand && nonBrandSegments.includes(brand.toLowerCase()) && segments[1]) {
+        brand = segments[1];
+      }
+      if (brand && brand.toLowerCase() !== 'ads') {
+        return `https://www.facebook.com/ads/library/?active_status=all&ad_type=all&country=ALL&q=${encodeURIComponent(brand)}`;
+      }
+    }
+  } catch {}
+
+  return url;
+}
+
 const ingestionRequestSchema = z.object({
-  organizationId: z.string().uuid(),
-  projectId: z.string().uuid(),
-  searchUrl: z.string().url().refine(val => val.startsWith('https://www.facebook.com/ads/library'), {
-    message: "Must be a valid Facebook Ads Library URL"
+  organizationId: z.string().uuid({ message: "Invalid organization ID" }),
+  projectId: z.string().uuid({ message: "Invalid project ID" }),
+  searchUrl: z.string().url({ message: "Must be a valid URL" }).refine(val => val.startsWith('https://www.facebook.com/ads/library'), {
+    message: "Must be a valid Facebook Ads Library URL (e.g. https://www.facebook.com/ads/library/?active_status=all&ad_type=all&country=ALL&q=Nike)"
   }),
-  resultsLimit: z.number().int().min(1).max(100).default(10)
+  resultsLimit: z.coerce.number().int().min(1).max(100).default(10)
 });
 
 export async function POST(request: Request) {
@@ -22,38 +57,70 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Too Many Requests' }, { status: 429, headers: rateLimit.headers });
     }
 
-    
-      
-    const supabase = await createClient();
-    const userId = request.headers.get('x-user-id');
-    if (!userId) {
+    let userId: string;
+    let supabase: Awaited<ReturnType<typeof getSessionUser>>['supabase'];
+    try {
+      const session = await getSessionUser();
+      userId = session.user.id;
+      supabase = session.supabase;
+    } catch {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const body = await request.json();
+    if (body && typeof body.searchUrl === 'string') {
+      body.searchUrl = normalizeAdsLibraryUrl(body.searchUrl);
+    }
+
     const parsed = ingestionRequestSchema.safeParse(body);
 
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid request', details: parsed.error.issues }, { status: 400 });
+      const firstIssue = parsed.error.issues[0];
+      const errorMessage = firstIssue ? firstIssue.message : 'Invalid request';
+      return NextResponse.json({ error: errorMessage, details: parsed.error.issues }, { status: 400 });
     }
 
     const { organizationId, projectId, searchUrl, resultsLimit } = parsed.data;
 
     // Validate project/org access
-    const { data: project, error: projectError } = await supabase
+    let hasAccess = false;
+    const { data: project } = await supabase
       .from('projects')
       .select('id')
       .eq('id', projectId)
       .eq('organization_id', organizationId)
-      .single();
+      .maybeSingle();
 
-    if (projectError || !project) {
+    if (project) {
+      hasAccess = true;
+    } else {
+      // Robust admin client fallback checking tenant membership explicitly
+      const adminClient = createAdminClient();
+      const { data: member } = await adminClient
+        .from('organization_members')
+        .select('role')
+        .eq('organization_id', organizationId)
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (member) {
+        const { data: adminProj } = await adminClient
+          .from('projects')
+          .select('id')
+          .eq('id', projectId)
+          .eq('organization_id', organizationId)
+          .maybeSingle();
+        if (adminProj) {
+          hasAccess = true;
+        }
+      }
+    }
+
+    if (!hasAccess) {
       return NextResponse.json({ error: 'Project not found or unauthorized' }, { status: 403 });
     }
 
-    const queue = createQueue(QUEUE_NAMES.APIFY_INGESTION);
-    
-    // Idempotency-Key support could be added here if passed in headers
+    // Idempotency-Key support
     const idempotencyKey = request.headers.get('Idempotency-Key') || undefined;
 
     const jobData: ApifyIngestionJobData = {
@@ -65,17 +132,30 @@ export async function POST(request: Request) {
       resultsLimit
     };
 
-    const job = await queue.add('ingest-facebook-ads', jobData, {
-      jobId: idempotencyKey, // Prevents duplicate jobs if same key is used
-      attempts: 3,
-      backoff: { type: 'exponential', delay: 5000 }
-    });
+    let jobId = idempotencyKey || `job-${Date.now()}`;
 
-    await queue.close();
+    // Attempt BullMQ queueing
+    try {
+      const queue = createQueue(QUEUE_NAMES.APIFY_INGESTION);
+      const job = await queue.add('ingest-facebook-ads', jobData, {
+        jobId: idempotencyKey,
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 5000 }
+      });
+      if (job?.id) jobId = job.id;
+      await queue.close();
+    } catch (queueErr) {
+      console.warn('[Apify Route] Redis queue unavailable, proceeding with direct background execution:', queueErr);
+    }
+
+    // Trigger background execution so ads are scraped and saved even without an external worker CLI
+    runApifyIngestion(jobData).catch(err => {
+      console.error('[Apify Route] Background ingestion execution error:', err);
+    });
 
     return NextResponse.json({ 
       status: 'queued', 
-      jobId: job.id 
+      jobId 
     }, { status: 202 });
 
   } catch (error: unknown) {

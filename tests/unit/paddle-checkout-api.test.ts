@@ -35,12 +35,13 @@ describe('Paddle Checkout API', () => {
     expect(res.status).toBe(403);
   });
 
-  it('should securely bind organizationId and initiate paddle checkout', async () => {
+  it('should securely bind organizationId and initiate paddle checkout with authorized Pro price ID', async () => {
     vi.mocked(authorizeOrganization).mockResolvedValueOnce({ authorized: true, user: { id: 'u1' }, role: 'owner', organizationId: 'org-123' });
     
     vi.spyOn(paddle, 'createTransaction').mockResolvedValueOnce({ checkout: { url: 'https://checkout.paddle.com/123' } } as never);
     
-    const req = createReq({ organizationId: 'org-123', priceId: 'pri_123' });
+    const validPriceId = process.env.NEXT_PUBLIC_PADDLE_PRO_PRICE_ID || 'pri_01jk5v521234567890abcdefgh';
+    const req = createReq({ organizationId: 'org-123', priceId: validPriceId });
     const res = await POST(req);
     
     expect(res.status).toBe(200);
@@ -48,15 +49,27 @@ describe('Paddle Checkout API', () => {
     expect(data.data.transaction.checkout.url).toBe('https://checkout.paddle.com/123');
     
     // Ensure organizationId is correctly passed to Paddle Client to prevent tampering
-    expect(paddle.createTransaction).toHaveBeenCalledWith('org-123', 'pri_123', expect.any(String));
+    expect(paddle.createTransaction).toHaveBeenCalledWith('org-123', validPriceId, expect.any(String));
   });
 
-  it('should reject invalid plans or failed paddle transactions', async () => {
+  it('should reject tampered or unauthorized price IDs with 400 Bad Request', async () => {
     vi.mocked(authorizeOrganization).mockResolvedValueOnce({ authorized: true, user: { id: 'u1' }, role: 'owner', organizationId: 'org-123' });
     
+    const req = createReq({ organizationId: 'org-123', priceId: 'pri_tampered_hacker_deal_1_dollar' });
+    const res = await POST(req);
+    
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.error).toBe('Invalid or unauthorized price ID');
+  });
+
+  it('should handle failed paddle transactions with 500', async () => {
+    vi.mocked(authorizeOrganization).mockResolvedValueOnce({ authorized: true, user: { id: 'u1' }, role: 'owner', organizationId: 'org-123' });
+    
+    const validPriceId = process.env.NEXT_PUBLIC_PADDLE_PRO_PRICE_ID || 'pri_01jk5v521234567890abcdefgh';
     vi.spyOn(paddle, 'createTransaction').mockRejectedValueOnce(new Error('Failed to create Paddle transaction: 400'));
     
-    const req = createReq({ organizationId: 'org-123', priceId: 'pri_invalid' });
+    const req = createReq({ organizationId: 'org-123', priceId: validPriceId });
     const res = await POST(req);
     
     expect(res.status).toBe(500);

@@ -19,12 +19,23 @@ setup('authenticate', async ({ page }) => {
   // 3. Wait until redirected to dashboard
   await expect(page).toHaveURL(/.*\/dashboard/, { timeout: 20000 });
 
-  // 4. Inject Playwright variables into localStorage
-  await page.evaluate(() => {
-    localStorage.setItem('adintelix_org_id', 'org-1');
-    localStorage.setItem('adintelix_project_id', 'proj-1');
-    localStorage.setItem('is_playwright', 'true');
+  // 4. Inject Playwright variables and real org/project UUIDs into localStorage
+  const { orgId, projectId } = await page.evaluate(async () => {
+    try {
+      const res = await fetch('/api/icp/dashboard', { credentials: 'include' });
+      if (res.ok) {
+        const json = await res.json();
+        return { orgId: json.organizationId || null, projectId: json.projectId || null };
+      }
+    } catch {}
+    return { orgId: null, projectId: null };
   });
+
+  await page.evaluate(({ orgId, projectId }) => {
+    localStorage.setItem('is_playwright', 'true');
+    if (orgId) localStorage.setItem('adintelix_org_id', orgId);
+    if (projectId) localStorage.setItem('adintelix_project_id', projectId);
+  }, { orgId, projectId });
 
   // 5. Save storage state
   await page.context().storageState({ path: STORAGE_STATE });

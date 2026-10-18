@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Auth', () => {
-test('unauthenticated users are redirected from dashboard', async ({ page }) => {
-    // Using mock auth state for E2E
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('unauthenticated users are redirected from dashboard', async ({ page }) => {
     await page.goto('/dashboard');
-    // Ensure Next.js redirects to login if RLS/Auth is missing
-    // await expect(page).toHaveURL(/.*login/);
+    await expect(page).toHaveURL(/.*login/);
   });
 
   test('webhook endpoint rejects invalid signatures', async ({ request }) => {

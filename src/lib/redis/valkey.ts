@@ -54,3 +54,31 @@ export async function checkRateLimit(key: string, limit: number, windowSeconds: 
     return { success: record.count <= limit, limit, remaining: Math.max(0, limit - record.count), reset: record.reset };
   }
 }
+
+export async function getPersistentConfig(key: string): Promise<string | null> {
+  try {
+    return await valkey.get(key);
+  } catch (err) {
+    console.warn(`[Valkey Read Warning] Could not read ${key}:`, err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+export async function setPersistentConfig(key: string, value: string): Promise<void> {
+  try {
+    await valkey.set(key, value);
+  } catch (err) {
+    console.error(`[Valkey Persistence Error] Failed to persist key ${key}:`, err instanceof Error ? err.message : err);
+    throw new Error('Configuration store unavailable. Changes could not be saved persistently.');
+  }
+}
+
+export async function existsPersistentConfig(key: string): Promise<boolean> {
+  try {
+    const res = await valkey.exists(key);
+    return res === 1;
+  } catch (err) {
+    console.warn(`[Valkey Read Warning] Could not check existence for ${key}:`, err instanceof Error ? err.message : err);
+    return false;
+  }
+}

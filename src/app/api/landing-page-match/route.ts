@@ -1,7 +1,6 @@
-import { requireOrganizationMember, requireProjectOwnership, requireResourceOwnership } from '../../../lib/authorization';
+import { getSessionUser, requireOrganizationMember, requireProjectOwnership, requireResourceOwnership } from '../../../lib/authorization';
 import { rateLimitRequest, RATE_LIMITS } from '../../../lib/rate-limit';
 import { NextResponse } from 'next/server';
-import { createClient } from '../../../lib/supabase/server';
 import { createQueue, QUEUE_NAMES } from '../../../lib/queue/client';
 
 export async function POST(req: Request) {
@@ -11,11 +10,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Too Many Requests' }, { status: 429, headers: rateLimit.headers });
     }
 
-    
-      
-    const supabase = await createClient();
-    const userId = req.headers.get('x-user-id');
-    if (!userId) {
+    let userId: string;
+    let supabase: Awaited<ReturnType<typeof getSessionUser>>['supabase'];
+    try {
+      const session = await getSessionUser();
+      userId = session.user.id;
+      supabase = session.supabase;
+    } catch {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -27,13 +28,8 @@ export async function POST(req: Request) {
     }
 
     // Verify access
-    // Replaced manual org check with centralized auth
-await requireOrganizationMember(supabase, userId, organizationId);
-
-
-    // Replaced manual resource check with centralized auth
-await requireResourceOwnership(supabase, 'advertisements', advertisementId, organizationId);
-
+    await requireOrganizationMember(supabase, userId, organizationId);
+    await requireResourceOwnership(supabase, 'advertisements', advertisementId, organizationId);
 
     // Enqueue job
     const queue = createQueue(QUEUE_NAMES.LANDING_PAGE_MATCH);
@@ -47,7 +43,14 @@ await requireResourceOwnership(supabase, 'advertisements', advertisementId, orga
 
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('Forbidden')) {
+      return NextResponse.json({ error: msg }, { status: 403 });
+    }
+    if (msg.includes('Unauthorized')) {
+      return NextResponse.json({ error: msg }, { status: 401 });
+    }
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
 
@@ -58,11 +61,13 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Too Many Requests' }, { status: 429, headers: rateLimit.headers });
     }
 
-    
-      
-    const supabase = await createClient();
-    const userId = req.headers.get('x-user-id');
-    if (!userId) {
+    let userId: string;
+    let supabase: Awaited<ReturnType<typeof getSessionUser>>['supabase'];
+    try {
+      const session = await getSessionUser();
+      userId = session.user.id;
+      supabase = session.supabase;
+    } catch {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -73,6 +78,9 @@ export async function GET(req: Request) {
     if (!projectId || !orgId) {
       return NextResponse.json({ error: 'Missing projectId or organizationId' }, { status: 400 });
     }
+
+    await requireOrganizationMember(supabase, userId, orgId);
+    await requireProjectOwnership(supabase, projectId, orgId);
 
     const { data, error } = await supabase
       .from('ad_to_landing_page_matches')
@@ -87,6 +95,13 @@ export async function GET(req: Request) {
 
     return NextResponse.json({ data });
   } catch (error: unknown) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('Forbidden')) {
+      return NextResponse.json({ error: msg }, { status: 403 });
+    }
+    if (msg.includes('Unauthorized')) {
+      return NextResponse.json({ error: msg }, { status: 401 });
+    }
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

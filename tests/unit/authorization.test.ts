@@ -7,9 +7,14 @@ const mockEq = vi.fn();
 const mockSelect = vi.fn();
 const mockFrom = vi.fn();
 
-vi.mock('../../src/lib/supabase/server', () => ({
-  createClient: vi.fn(() => ({
-    auth: { getUser: mockGetUser },
+vi.mock('next/headers', () => ({
+  headers: vi.fn(async () => ({
+    get: vi.fn(() => null)
+  }))
+}));
+
+vi.mock('../../src/lib/supabase/admin', () => ({
+  createAdminClient: vi.fn(() => ({
     from: mockFrom.mockReturnValue({
       select: mockSelect.mockReturnValue({
         eq: vi.fn().mockReturnValue({
@@ -19,6 +24,13 @@ vi.mock('../../src/lib/supabase/server', () => ({
         })
       })
     })
+  }))
+}));
+
+vi.mock('../../src/lib/supabase/server', () => ({
+  createClient: vi.fn(() => ({
+    auth: { getUser: mockGetUser },
+    from: mockFrom
   }))
 }));
 

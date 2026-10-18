@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
       try {
         const supabaseServer = createApiClient(req);
         const { data } = await supabaseServer?.auth?.getUser?.() || {};
-        const userId = data?.user?.id || req.headers.get('x-user-id');
+        const userId = data?.user?.id;
         if (userId && supabaseServer?.from) {
           const { data: orgMembers } = await supabaseServer.from('organization_members').select('organization_id').eq('user_id', userId).limit(1);
           if (orgMembers && orgMembers.length > 0) {
@@ -115,7 +115,7 @@ export async function DELETE(req: NextRequest) {
     if (!organizationId || organizationId === 'org-1' || organizationId === '00000000-0000-0000-0000-000000000000') {
       const supabaseServer = createApiClient(req);
       const { data: { user } } = await supabaseServer.auth.getUser();
-      const userId = user?.id || req.headers.get('x-user-id');
+      const userId = user?.id;
       if (userId) {
         const { data: orgMembers } = await supabaseServer.from('organization_members').select('organization_id').eq('user_id', userId).limit(1);
         if (orgMembers && orgMembers.length > 0) {

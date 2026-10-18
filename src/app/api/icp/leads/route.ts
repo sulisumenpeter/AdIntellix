@@ -1,11 +1,9 @@
 import { requireOrganizationMember, requireProjectOwnership, requireResourceOwnership } from '../../../../lib/authorization';
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
 import { env } from '../../../../lib/env';
 import { z } from 'zod';
 import { createQueue, QUEUE_NAMES } from '../../../../lib/queue/client';
 
-const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!);
 const leadImportQueue = createQueue(QUEUE_NAMES.ICP_LEAD_IMPORT);
 
 const csvRowSchema = z.object({
@@ -85,7 +83,7 @@ export async function POST(req: NextRequest) {
     if (!organizationId || organizationId === 'org-1' || organizationId === '00000000-0000-0000-0000-000000000000') {
       try {
         const { data } = await supabaseServer?.auth?.getUser?.() || {};
-        const userId = data?.user?.id || req.headers.get('x-user-id');
+        const userId = data?.user?.id;
         if (userId && supabaseServer?.from) {
           const { data: orgMembers } = await supabaseServer.from('organization_members').select('organization_id').eq('user_id', userId).limit(1);
           if (orgMembers && orgMembers.length > 0) {

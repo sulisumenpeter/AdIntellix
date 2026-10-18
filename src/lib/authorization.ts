@@ -1,12 +1,27 @@
 import { createClient } from './supabase/server';
+import { createAdminClient } from './supabase/admin';
+import { verifySupabaseToken } from './supabase/token-verifier';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { headers } from 'next/headers';
 
 export async function getSessionUser() {
-  const supabase = await createClient();
   const headersList = await headers();
-  const userId = headersList.get('x-user-id');
-  
+  const token = headersList.get('x-user-token');
+  let userId: string | null = null;
+
+  if (token) {
+    const verified = await verifySupabaseToken(token);
+    if (verified) userId = verified.userId;
+  }
+
+  const supabase = await createClient();
+  if (!userId) {
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (!error && user?.id) {
+      userId = user.id;
+    }
+  }
+
   if (!userId) {
     throw new Error('Unauthorized');
   }
@@ -111,18 +126,33 @@ export async function authorizeOrganization(
     }
     const organizationId = orgIdResult.data;
 
-    const supabase = await createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    const headersList = await headers();
+    const token = headersList.get('x-user-token');
+    let userId: string | null = null;
 
-    if (authError || !user || !user.id) {
+    if (token) {
+      const verified = await verifySupabaseToken(token);
+      if (verified) userId = verified.userId;
+    }
+
+    if (!userId) {
+      const supabase = await createClient();
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (!authError && user?.id) {
+        userId = user.id;
+      }
+    }
+
+    if (!userId) {
       return { authorized: false, error: 'unauthenticated' };
     }
 
-    const { data: member, error: dbError } = await supabase
+    const adminSupabase = createAdminClient();
+    const { data: member, error: dbError } = await adminSupabase
       .from('organization_members')
       .select('role')
       .eq('organization_id', organizationId)
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .single();
 
     if (dbError || !member) {
@@ -137,11 +167,11 @@ export async function authorizeOrganization(
 
     return {
       authorized: true,
-      user: { id: user.id },
+      user: { id: userId },
       role,
       organizationId
     };
-  } catch (err) {
+  } catch {
     return { authorized: false, error: 'internal_error' };
   }
 }
@@ -203,7 +233,7 @@ export async function authorizeSubscription(
     }
 
     return { authorized: false, error: 'subscription_expired' };
-  } catch (err) {
+  } catch {
     return { authorized: false, error: 'internal_error' };
   }
 }

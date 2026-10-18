@@ -1,7 +1,7 @@
-import { requireOrganizationMember, requireProjectOwnership, requireResourceOwnership } from '../../../lib/authorization';
+import { getSessionUser } from '../../../lib/authorization';
 import { rateLimitRequest, RATE_LIMITS } from '../../../lib/rate-limit';
 import { NextResponse } from 'next/server';
-import { createClient } from '../../../lib/supabase/server';
+import { createAdminClient } from '../../../lib/supabase/admin';
 
 export async function GET(request: Request) {
   try {
@@ -10,11 +10,13 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Too Many Requests' }, { status: 429, headers: rateLimit.headers });
     }
 
-    
-      
-    const supabase = await createClient();
-    const userId = request.headers.get('x-user-id');
-    if (!userId) {
+    let userId: string;
+    let supabase: Awaited<ReturnType<typeof getSessionUser>>['supabase'];
+    try {
+      const session = await getSessionUser();
+      userId = session.user.id;
+      supabase = session.supabase;
+    } catch {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -23,35 +25,91 @@ export async function GET(request: Request) {
     const orgId = searchParams.get('orgId');
 
     if (!projectId || !orgId) {
-      // Just return projects and org
-      const { data: orgs } = await supabase.from('organizations').select('id').limit(1);
-      const organizationId = orgs?.[0]?.id;
+      // Find the user's organizations from organization_members
+      const { data: userMemberships } = await supabase
+        .from('organization_members')
+        .select('organization_id')
+        .eq('user_id', userId);
 
-      if (!organizationId) {
-        return NextResponse.json({ projects: [] });
+      const userOrgIds = userMemberships?.map(m => m.organization_id) || [];
+
+      // Find projects belonging to the user's organizations
+      let projects: { id: string; name: string; organization_id: string }[] = [];
+      let selectedOrgId = userOrgIds[0];
+
+      if (userOrgIds.length > 0) {
+        const { data: userProjects } = await supabase
+          .from('projects')
+          .select('id, name, organization_id')
+          .in('organization_id', userOrgIds)
+          .order('created_at', { ascending: false });
+
+        if (userProjects && userProjects.length > 0) {
+          projects = userProjects;
+          selectedOrgId = userProjects[0].organization_id;
+        }
       }
 
-      const { data: projects } = await supabase
-        .from('projects')
-        .select('id, name')
-        .eq('organization_id', organizationId);
-
-      return NextResponse.json({ organizationId, projects: projects || [] });
+      return NextResponse.json({ 
+        organizationId: selectedOrgId || '', 
+        projects: projects || [] 
+      });
     }
 
-    // Validate project/org access
-    const { data: project, error: projectError } = await supabase
+    // Zero-Trust Tenant Isolation: Validate caller is a member of the target organization
+    let isMember = false;
+    const { data: member } = await supabase
+      .from('organization_members')
+      .select('role')
+      .eq('organization_id', orgId)
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (member) {
+      isMember = true;
+    } else {
+      const adminClient = createAdminClient();
+      const { data: adminMember } = await adminClient
+        .from('organization_members')
+        .select('role')
+        .eq('organization_id', orgId)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (adminMember) isMember = true;
+    }
+
+    if (!isMember) {
+      return NextResponse.json({ error: 'Forbidden: Not an organization member' }, { status: 403 });
+    }
+
+    // Verify project belongs to organization
+    let projectFound = false;
+    const { data: project } = await supabase
       .from('projects')
       .select('id')
       .eq('id', projectId)
       .eq('organization_id', orgId)
-      .single();
+      .maybeSingle();
 
-    if (projectError || !project) {
-      return NextResponse.json({ error: 'Project not found or unauthorized' }, { status: 403 });
+    if (project) {
+      projectFound = true;
+    } else {
+      const adminClient = createAdminClient();
+      const { data: adminProj } = await adminClient
+        .from('projects')
+        .select('id')
+        .eq('id', projectId)
+        .eq('organization_id', orgId)
+        .maybeSingle();
+      if (adminProj) projectFound = true;
+    }
+
+    if (!projectFound) {
+      return NextResponse.json({ error: 'Project not found or does not belong to organization' }, { status: 404 });
     }
 
     // Fetch ads with analyses
+    let adsData: unknown = null;
     const { data: ads, error: adsError } = await supabase
       .from('advertisements')
       .select(`
@@ -63,11 +121,24 @@ export async function GET(request: Request) {
       .order('created_at', { ascending: false })
       .limit(50);
 
-    if (adsError) {
-      return NextResponse.json({ error: adsError.message }, { status: 500 });
+    if (!adsError && ads) {
+      adsData = ads;
+    } else {
+      const adminClient = createAdminClient();
+      const { data: adminAds } = await adminClient
+        .from('advertisements')
+        .select(`
+          *,
+          advertisement_analyses(hook, offer, cta, messaging_theme)
+        `)
+        .eq('project_id', projectId)
+        .eq('organization_id', orgId)
+        .order('created_at', { ascending: false })
+        .limit(50);
+      adsData = adminAds || [];
     }
 
-    return NextResponse.json({ ads: ads || [] });
+    return NextResponse.json({ ads: adsData || [] });
 
   } catch (error: unknown) {
     console.error('Competitor ads fetch failed:', error);

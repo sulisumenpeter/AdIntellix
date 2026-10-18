@@ -19,22 +19,12 @@ export const ApifyIngestionJobSchema = z.object({
 
 export type ApifyIngestionJobData = z.infer<typeof ApifyIngestionJobSchema>;
 
-export const apifyWorker = new Worker(QUEUE_NAMES.APIFY_INGESTION, async (job: Job) => {
-  const parseResult = ApifyIngestionJobSchema.safeParse(job.data);
-  if (!parseResult.success) {
-    logger.warn(`Malformed apify ingestion job payload: ${job.id}`);
-    throw new Error('Invalid job payload');
-  }
-  const data = parseResult.data;
-  
-  logger.info(`Starting Apify ingestion job: ${job.id}`, { 
+export async function runApifyIngestion(data: ApifyIngestionJobData) {
+  logger.info(`Starting Apify ingestion execution`, { 
     organizationId: data.organizationId,
     projectId: data.projectId
   });
 
-  // 1 & 2. Validate URL and context
-  // Zod already validated URL starts with Facebook Ads Library
-  
   const supabase = createAdminClient();
   const { data: project, error } = await supabase
     .from('projects')
@@ -47,7 +37,7 @@ export const apifyWorker = new Worker(QUEUE_NAMES.APIFY_INGESTION, async (job: J
     throw new Error('Unauthorized or invalid project/organization context');
   }
 
-  // 3, 4 & 5. Run Actor and get normalized dataset
+  // Run Actor and get normalized dataset
   const adapter = new ApifyAdapter();
   let normalizedAds: NormalizedAdData[] = [];
   try {
@@ -60,7 +50,7 @@ export const apifyWorker = new Worker(QUEUE_NAMES.APIFY_INGESTION, async (job: J
   let inserted = 0;
   let skipped = 0;
 
-  // 6 - 11. Process each result
+  // Process each result
   for (const adData of normalizedAds) {
     try {
       // Deduplication hash if missing external_ad_id
@@ -92,7 +82,7 @@ export const apifyWorker = new Worker(QUEUE_NAMES.APIFY_INGESTION, async (job: J
       const adId = await upsertAdvertisement(advertisement);
       
       if (adId) {
-        inserted++; // Simplification: we might just count processed vs failed, but let's count success here
+        inserted++;
       }
 
       // Record provenance
@@ -114,17 +104,21 @@ export const apifyWorker = new Worker(QUEUE_NAMES.APIFY_INGESTION, async (job: J
         creativeHash: creativeHash
       });
 
-      // Enqueue AI analysis
-      const analysisQueue = createQueue(QUEUE_NAMES.AD_ANALYSIS);
-      await analysisQueue.add('analyze-ad', {
-        organizationId: data.organizationId,
-        advertisementId: adId
-      }, {
-        jobId: `analyze-${adId}`,
-        attempts: 3,
-        backoff: { type: 'exponential', delay: 5000 }
-      });
-      await analysisQueue.close();
+      // Enqueue AI analysis safely if queue available
+      try {
+        const analysisQueue = createQueue(QUEUE_NAMES.AD_ANALYSIS);
+        await analysisQueue.add('analyze-ad', {
+          organizationId: data.organizationId,
+          advertisementId: adId
+        }, {
+          jobId: `analyze-${adId}`,
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 5000 }
+        });
+        await analysisQueue.close();
+      } catch (qErr) {
+        logger.warn('Failed to enqueue ad analysis, continuing', { error: qErr });
+      }
 
     } catch (err: unknown) {
       logger.error('Failed to process individual ad', { error: err instanceof Error ? err.message : String(err) });
@@ -132,13 +126,21 @@ export const apifyWorker = new Worker(QUEUE_NAMES.APIFY_INGESTION, async (job: J
     }
   }
 
-  // 12. Return summary
   return {
     status: 'success',
     recordsDiscovered: normalizedAds.length,
     inserted,
     skipped
   };
+}
+
+export const apifyWorker = new Worker(QUEUE_NAMES.APIFY_INGESTION, async (job: Job) => {
+  const parseResult = ApifyIngestionJobSchema.safeParse(job.data);
+  if (!parseResult.success) {
+    logger.warn(`Malformed apify ingestion job payload: ${job.id}`);
+    throw new Error('Invalid job payload');
+  }
+  return await runApifyIngestion(parseResult.data);
 }, { 
   connection: redisConnection,
   concurrency: 5,

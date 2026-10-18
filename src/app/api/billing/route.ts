@@ -1,7 +1,6 @@
-import { requireOrganizationMember } from '../../../lib/authorization';
+import { getSessionUser, requireOrganizationMember } from '../../../lib/authorization';
 import { rateLimitRequest, RATE_LIMITS } from '../../../lib/rate-limit';
 import { NextResponse } from 'next/server';
-import { createClient } from '../../../lib/supabase/server';
 
 export async function GET(req: Request) {
   try {
@@ -10,9 +9,13 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Too Many Requests' }, { status: 429, headers: rateLimit.headers });
     }
 
-    const supabase = await createClient();
-    const userId = req.headers.get('x-user-id');
-    if (!userId) {
+    let userId: string;
+    let supabase: Awaited<ReturnType<typeof getSessionUser>>['supabase'];
+    try {
+      const session = await getSessionUser();
+      userId = session.user.id;
+      supabase = session.supabase;
+    } catch {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -51,6 +54,13 @@ export async function GET(req: Request) {
       }
     });
   } catch (error: unknown) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('Forbidden')) {
+      return NextResponse.json({ error: msg }, { status: 403 });
+    }
+    if (msg.includes('Unauthorized')) {
+      return NextResponse.json({ error: msg }, { status: 401 });
+    }
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

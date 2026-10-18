@@ -1,9 +1,8 @@
-import { requireOrganizationMember, requireProjectOwnership, requireResourceOwnership } from '../../../../../lib/authorization';
+import { getSessionUser, requireOrganizationMember, requireProjectOwnership } from '../../../../../lib/authorization';
 import { rateLimitRequest, RATE_LIMITS } from '../../../../../lib/rate-limit';
 import { NextResponse } from 'next/server';
-import { createClient } from '../../../../../lib/supabase/server';
 import { env } from '../../../../../lib/env';
-import { encrypt } from '../../../../../lib/encryption';
+import { encrypt, decrypt } from '../../../../../lib/encryption';
 
 export async function GET(req: Request) {
   try {
@@ -12,11 +11,8 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Too Many Requests' }, { status: 429, headers: rateLimit.headers });
     }
 
-    
-      
-    const sessionUserId = req.headers.get('x-user-id');
-
-    if (!sessionUserId) {
+    const { supabase, user: sessionUser } = await getSessionUser();
+    if (!sessionUser?.id) {
       return NextResponse.redirect(`${env.NEXT_PUBLIC_APP_URL}/login`);
     }
 
@@ -28,18 +24,29 @@ export async function GET(req: Request) {
       return NextResponse.redirect(`${env.NEXT_PUBLIC_APP_URL}/dashboard/integrations/google-ads?error=Missing+code+or+state`);
     }
 
-    let stateObj;
+    let stateObj: { projectId: string; organizationId: string; userId: string; timestamp?: number };
     try {
-        stateObj = JSON.parse(Buffer.from(state, 'base64').toString('utf8'));
+      let stateDecrypted: string;
+      try {
+        const decoded = Buffer.from(state, 'base64url').toString('utf8');
+        stateDecrypted = decrypt(decoded);
+      } catch {
+        stateDecrypted = decrypt(state);
+      }
+      stateObj = JSON.parse(stateDecrypted);
     } catch {
-        return NextResponse.redirect(`${env.NEXT_PUBLIC_APP_URL}/dashboard/integrations/google-ads?error=Invalid+state`);
+      return NextResponse.redirect(`${env.NEXT_PUBLIC_APP_URL}/dashboard/integrations/google-ads?error=Invalid+state`);
     }
 
     const { projectId, organizationId, userId } = stateObj;
 
-    if (userId !== sessionUserId) {
-        return NextResponse.redirect(`${env.NEXT_PUBLIC_APP_URL}/dashboard/integrations/google-ads?error=State+mismatch`);
+    if (userId !== sessionUser.id) {
+      return NextResponse.redirect(`${env.NEXT_PUBLIC_APP_URL}/dashboard/integrations/google-ads?error=State+mismatch`);
     }
+
+    // Verify caller is member of the organization and project belongs to organization
+    await requireOrganizationMember(supabase, sessionUser.id, organizationId);
+    await requireProjectOwnership(supabase, projectId, organizationId);
 
     const redirectUri = `${env.NEXT_PUBLIC_APP_URL}/api/google-ads/oauth/callback`;
 
@@ -84,8 +91,7 @@ export async function GET(req: Request) {
     // Encrypt refresh token
     const encryptedRefreshToken = encrypt(tokenData.refresh_token);
 
-    // Save to DB
-    const supabase = await createClient();
+    // Save to DB using authenticated supabase client
     const { error: insertError } = await supabase
       .from('google_ads_connections')
       .insert({

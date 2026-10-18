@@ -32,6 +32,14 @@ export class PaddleClient {
       const ts = tsPart.split('=')[1];
       const signature = h1Part.split('=')[1];
       
+      const tsNumber = parseInt(ts, 10);
+      if (isNaN(tsNumber)) return false;
+      const nowSeconds = Math.round(Date.now() / 1000);
+      // Reject replay if timestamp is older than 5 minutes (300s) or in future by > 300s
+      if (Math.abs(nowSeconds - tsNumber) > 300) {
+        return false;
+      }
+
       const signedPayload = `${ts}:${rawBody}`;
       const hmac = crypto.createHmac('sha256', this.webhookSecret);
       hmac.update(signedPayload);

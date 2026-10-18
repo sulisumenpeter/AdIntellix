@@ -137,13 +137,22 @@ export class ApifyAdapter {
     
     const runUrl = `https://api.apify.com/v2/acts/${actorId}/runs`;
     
+    let query = '';
+    try {
+      const urlObj = new URL(searchUrl);
+      query = urlObj.searchParams.get('q') || '';
+    } catch {}
+
     const input = {
+      urls: [searchUrl],
+      searchQueries: query ? [query] : undefined,
+      maxAds: resultsLimit,
+      resultsLimit,
+      startUrls: [{ url: searchUrl }],
       enrichWithEcommerceData: false,
       includeAboutPage: false,
       isDetailsPerAd: false,
-      onlyTotal: false,
-      resultsLimit,
-      startUrls: [{ url: searchUrl }]
+      onlyTotal: false
     };
 
     // 1. Start run
@@ -195,7 +204,7 @@ export class ApifyAdapter {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   normalizeData(rawData: any): NormalizedAdData {
     // Extract ID from adLibraryUrl if possible
-    let extractedId = rawData.id || rawData.adId || '';
+    let extractedId = rawData.adArchiveId || rawData.id || rawData.adId || '';
     const sourceUrl = rawData.adLibraryUrl || rawData.url || '';
     
     if (!extractedId && sourceUrl) {
@@ -208,18 +217,18 @@ export class ApifyAdapter {
     }
     
     return {
-      external_ad_id: extractedId,
+      external_ad_id: String(extractedId),
       platform: 'meta',
-      advertiser_name: rawData.advertiserPageName || rawData.pageName || '',
-      page_id: rawData.pageId || '',
-      ad_text: rawData.adCopybodyText || rawData.text || null,
-      headline: rawData.headlineTitle || null,
-      cta_text: rawData.cta || null,
-      media_urls: rawData.mediaUrls || rawData.images || [],
-      destination_url: rawData.destinationUrllinkUrl || rawData.link || null,
-      start_date: rawData.startDatestartDate || rawData.startDate || null,
-      end_date: rawData.endDateendDate || rawData.endDate || null,
-      is_active: rawData.activeisActive !== false && rawData.isActive !== false,
+      advertiser_name: rawData.advertiserPageName || rawData.pageName || 'Unknown Advertiser',
+      page_id: String(rawData.pageId || ''),
+      ad_text: rawData.bodyText || rawData.adCopybodyText || rawData.text || null,
+      headline: rawData.title || rawData.headlineTitle || rawData.headline || null,
+      cta_text: rawData.ctaText || rawData.cta || null,
+      media_urls: rawData.imageUrls || rawData.mediaUrls || rawData.images || [],
+      destination_url: rawData.linkUrl || rawData.destinationUrllinkUrl || rawData.link || null,
+      start_date: rawData.startDate || rawData.startDatestartDate || null,
+      end_date: rawData.endDate || rawData.endDateendDate || null,
+      is_active: rawData.isActive !== false,
       source_url: sourceUrl,
       creative_hash: null, // Will be computed in the worker
       raw_source_metadata: rawData

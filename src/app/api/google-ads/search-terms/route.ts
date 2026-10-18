@@ -60,7 +60,14 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('Forbidden')) {
+      return NextResponse.json({ error: msg }, { status: 403 });
+    }
+    if (msg.includes('Unauthorized')) {
+      return NextResponse.json({ error: msg }, { status: 401 });
+    }
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
 
@@ -87,6 +94,7 @@ export async function GET(req: Request) {
     }
 
     const supabase = await createClient();
+    await requireProjectOwnership(supabase, projectId, orgId);
 
     let query = supabase
       .from('google_ads_search_terms')
@@ -108,6 +116,13 @@ export async function GET(req: Request) {
 
     return NextResponse.json({ data });
   } catch (error: unknown) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('Forbidden')) {
+      return NextResponse.json({ error: msg }, { status: 403 });
+    }
+    if (msg.includes('Unauthorized')) {
+      return NextResponse.json({ error: msg }, { status: 401 });
+    }
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

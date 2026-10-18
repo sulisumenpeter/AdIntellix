@@ -25,6 +25,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
+    const authorizedPriceId = env.NEXT_PUBLIC_PADDLE_PRO_PRICE_ID;
+    if (authorizedPriceId && priceId !== authorizedPriceId) {
+      return NextResponse.json({ error: 'Invalid or unauthorized price ID' }, { status: 400 });
+    }
+
     const returnUrl = `${env.NEXT_PUBLIC_APP_URL}/dashboard/billing?session_id={checkout_hash}`;
 
     const transaction = await paddle.createTransaction(organizationId, priceId, returnUrl);

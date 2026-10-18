@@ -1,4 +1,4 @@
-import { authorizeOrganization, requireProjectOwnership } from '../../../../lib/authorization';
+import { authorizeOrganization } from '../../../../lib/authorization';
 import { rateLimitRequest, RATE_LIMITS } from '../../../../lib/rate-limit';
 import { NextRequest, NextResponse } from 'next/server';
 import { createApiClient } from '../../../../lib/supabase/server';
@@ -23,10 +23,24 @@ export async function GET(req: NextRequest) {
 
     const supabase = createApiClient(req);
 
-    // Fetch all rules for profiles belonging to this org
-    // Since RLS handles this, we can just select('*').
-    // But to be safe and explicit:
-    const { data, error } = await supabase.from('icp_rules').select('*');
+    // Fetch profile IDs belonging to this org
+    const { data: profiles, error: pError } = await supabase
+      .from('icp_profiles')
+      .select('id')
+      .eq('organization_id', organizationId);
+
+    if (pError) throw new Error(pError.message);
+
+    const profileIds = profiles?.map(p => p.id) || [];
+    if (profileIds.length === 0) {
+      return NextResponse.json({ data: [] });
+    }
+
+    const { data, error } = await supabase
+      .from('icp_rules')
+      .select('*')
+      .in('icp_profile_id', profileIds);
+
     if (error) throw new Error(error.message);
 
     return NextResponse.json({ data });
@@ -50,7 +64,7 @@ export async function POST(req: NextRequest) {
       try {
         const supabaseServer = createApiClient(req);
         const { data } = await supabaseServer?.auth?.getUser?.() || {};
-        const userId = data?.user?.id || req.headers.get('x-user-id');
+        const userId = data?.user?.id;
         if (userId && supabaseServer?.from) {
           const { data: orgMembers } = await supabaseServer.from('organization_members').select('organization_id').eq('user_id', userId).limit(1);
           if (orgMembers && orgMembers.length > 0) {
@@ -104,7 +118,7 @@ export async function DELETE(req: NextRequest) {
     if (!organizationId || organizationId === 'org-1' || organizationId === '00000000-0000-0000-0000-000000000000') {
       const supabaseServer = createApiClient(req);
       const { data: { user } } = await supabaseServer.auth.getUser();
-      const userId = user?.id || req.headers.get('x-user-id');
+      const userId = user?.id;
       if (userId) {
         const { data: orgMembers } = await supabaseServer.from('organization_members').select('organization_id').eq('user_id', userId).limit(1);
         if (orgMembers && orgMembers.length > 0) {
@@ -124,6 +138,24 @@ export async function DELETE(req: NextRequest) {
     const supabase = createApiClient(req);
 
     if (id && id !== 'undefined' && id !== 'null') {
+      // Verify rule belongs to a profile of this organization
+      const { data: profiles } = await supabase
+        .from('icp_profiles')
+        .select('id')
+        .eq('organization_id', organizationId);
+      
+      const profileIds = profiles?.map(p => p.id) || [];
+      const { data: rule } = await supabase
+        .from('icp_rules')
+        .select('id')
+        .eq('id', id)
+        .in('icp_profile_id', profileIds)
+        .maybeSingle();
+
+      if (!rule) {
+        return NextResponse.json({ error: 'Rule not found or does not belong to organization' }, { status: 404 });
+      }
+
       const { error } = await supabase.from('icp_rules').delete().eq('id', id);
       if (error) {
         console.error('DELETE RULE ERROR:', error.message);

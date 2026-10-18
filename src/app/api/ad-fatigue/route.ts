@@ -1,7 +1,7 @@
-import { requireOrganizationMember, requireProjectOwnership, requireResourceOwnership } from '../../../lib/authorization';
+import { getSessionUser, requireOrganizationMember, requireResourceOwnership } from '../../../lib/authorization';
 import { rateLimitRequest, RATE_LIMITS } from '../../../lib/rate-limit';
 import { NextResponse } from 'next/server';
-import { createClient } from '../../../lib/supabase/server';
+import { createAdminClient } from '../../../lib/supabase/admin';
 import { createQueue, QUEUE_NAMES } from '../../../lib/queue/client';
 
 export async function POST(req: Request) {
@@ -11,13 +11,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Too Many Requests' }, { status: 429, headers: rateLimit.headers });
     }
 
-    
-      
-    const supabase = await createClient();
-    const userId = req.headers.get('x-user-id');
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const { supabase, user } = await getSessionUser();
+    const userId = user.id;
 
     const { organizationId, advertisementId } = await req.json();
 
@@ -44,7 +39,14 @@ await requireResourceOwnership(supabase, 'advertisements', advertisementId, orga
 
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('Forbidden')) {
+      return NextResponse.json({ error: msg }, { status: 403 });
+    }
+    if (msg.includes('Unauthorized')) {
+      return NextResponse.json({ error: msg }, { status: 401 });
+    }
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
 
@@ -57,31 +59,51 @@ export async function GET(req: Request) {
 
     
       
-    const supabase = await createClient();
-    const userId = req.headers.get('x-user-id');
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const { supabase, user } = await getSessionUser();
+    const userId = user.id;
 
     const { searchParams } = new URL(req.url);
-    const orgId = searchParams.get('organizationId');
+    let targetOrgId = searchParams.get('organizationId');
 
-    if (!orgId) {
+    if (!targetOrgId || targetOrgId === '00000000-0000-0000-0000-000000000000') {
+      const admin = createAdminClient();
+      const { data: member } = await admin
+        .from('organization_members')
+        .select('organization_id')
+        .eq('user_id', userId)
+        .limit(1)
+        .maybeSingle();
+      if (member?.organization_id) {
+        targetOrgId = member.organization_id;
+      }
+    }
+
+    if (!targetOrgId) {
       return NextResponse.json({ error: 'Missing organizationId' }, { status: 400 });
     }
+
+    // Tenant Isolation: Explicitly verify user belongs to the target organization
+    await requireOrganizationMember(supabase, userId, targetOrgId);
 
     const { data, error } = await supabase
       .from('ad_fatigue_reports')
       .select('*, advertisements(advertiser_name, ad_text)')
-      .eq('organization_id', orgId)
+      .eq('organization_id', targetOrgId)
       .order('fatigue_score', { ascending: false });
 
     if (error) {
       throw error;
     }
 
-    return NextResponse.json({ data });
+    return NextResponse.json({ data, organizationId: targetOrgId });
   } catch (error: unknown) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.includes('Forbidden')) {
+      return NextResponse.json({ error: msg }, { status: 403 });
+    }
+    if (msg.includes('Unauthorized')) {
+      return NextResponse.json({ error: msg }, { status: 401 });
+    }
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

@@ -1,12 +1,66 @@
-import { login } from './actions'
-import Link from 'next/link'
+'use client';
 
-export default async function LoginPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ error?: string, message?: string }>
-}) {
-  const { error, message } = await searchParams;
+import { useState, useEffect, Suspense } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { login } from './actions';
+import { Eye, EyeOff } from 'lucide-react';
+
+function LoginForm() {
+  const searchParams = useSearchParams();
+  const urlError = searchParams.get('error');
+  const urlMessage = searchParams.get('message');
+
+  const [email, setEmail] = useState(searchParams.get('email') || '');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState(urlError || '');
+
+  useEffect(() => {
+    if (urlError) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setErrorMsg(urlError);
+      setLoading(false);
+    }
+  }, [urlError]);
+
+  const handleSignIn = async (e?: React.MouseEvent<HTMLButtonElement> | React.FormEvent) => {
+    if (e) {
+      e.preventDefault();
+    }
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setErrorMsg('Please enter your email address');
+      return;
+    }
+
+    if (!password) {
+      setErrorMsg('Please enter your password');
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg('');
+
+    try {
+      const formData = new FormData();
+      formData.append('email', trimmedEmail);
+      formData.append('password', password);
+
+      await login(formData);
+    } catch (err: unknown) {
+      const error = err as { message?: string; digest?: string };
+      // In Next.js, redirect() throws an error with NEXT_REDIRECT digest
+      if (error?.message === 'NEXT_REDIRECT' || error?.digest?.includes('NEXT_REDIRECT')) {
+        return;
+      }
+      console.error('Sign in error:', err);
+      setErrorMsg(error?.message || 'Invalid email or password');
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="flex min-h-screen bg-background font-sans">
@@ -42,49 +96,78 @@ export default async function LoginPage({
           <h2 className="text-2xl font-bold mb-2 text-foreground">Welcome back</h2>
           <p className="text-muted-fg mb-8">Enter your credentials to access your account.</p>
 
-          {error && (
+          {errorMsg && (
             <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-              {error}
+              {errorMsg}
             </div>
           )}
           
-          {message && (
+          {urlMessage && !errorMsg && (
             <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg text-green-700 text-sm">
-              {message}
+              {urlMessage}
             </div>
           )}
           
-          <form className="space-y-5" action={login}>
+          <form className="space-y-5" onSubmit={handleSignIn}>
             <div>
               <label className="block text-sm font-medium text-foreground mb-1.5" htmlFor="email">Email address</label>
               <input 
                 id="email" 
                 name="email" 
                 type="email" 
+                autoComplete="email"
                 required 
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 className="block w-full px-4 py-2.5 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors text-foreground shadow-sm"
                 placeholder="you@company.com"
               />
             </div>
             <div>
               <label className="block text-sm font-medium text-foreground mb-1.5" htmlFor="password">Password</label>
-              <input 
-                id="password" 
-                name="password" 
-                type="password" 
-                required 
-                className="block w-full px-4 py-2.5 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors text-foreground shadow-sm" 
-                placeholder="••••••••"
-              />
+              <div className="relative">
+                <input 
+                  id="password" 
+                  name="password" 
+                  type={showPassword ? "text" : "password"} 
+                  autoComplete="current-password"
+                  required 
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="block w-full pl-4 pr-12 py-2.5 bg-surface border border-border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors text-foreground shadow-sm" 
+                  placeholder="••••••••"
+                />
+                <button 
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-fg hover:text-foreground transition-colors"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                </button>
+              </div>
               <div className="flex justify-end mt-2">
                 <Link href="#" className="text-sm font-medium text-indigo-600 hover:text-indigo-500 transition-colors">Forgot password?</Link>
               </div>
             </div>
             <button 
               type="submit" 
-              className="w-full bg-indigo-600 text-white py-2.5 rounded-lg hover:bg-indigo-700 font-medium transition-colors shadow-sm flex justify-center items-center mt-6"
+              id="signin-btn"
+              data-testid="signin-button"
+              disabled={loading}
+              className="w-full bg-indigo-600 text-white py-2.5 rounded-lg hover:bg-indigo-700 font-medium transition-colors shadow-sm flex justify-center items-center mt-6 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
             >
-              Sign In
+              {loading ? (
+                <>
+                  <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  Signing in...
+                </>
+              ) : (
+                'Sign In'
+              )}
             </button>
           </form>
           
@@ -94,5 +177,13 @@ export default async function LoginPage({
         </div>
       </div>
     </div>
-  )
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-screen items-center justify-center">Loading...</div>}>
+      <LoginForm />
+    </Suspense>
+  );
 }

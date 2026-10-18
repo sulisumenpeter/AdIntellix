@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createApiClient } from '../../../../lib/supabase/server';
-import { requireOrganizationMember } from '../../../../lib/authorization';
+import { getSessionUser, requireOrganizationMember } from '../../../../lib/authorization';
 import { rateLimitRequest, RATE_LIMITS } from '../../../../lib/rate-limit';
 
 export async function GET(req: NextRequest) {
@@ -10,23 +9,45 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Too Many Requests' }, { status: 429, headers: rateLimit.headers });
     }
 
-    const userId = req.headers.get('x-user-id');
-    if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    const supabaseServer = createApiClient(req);
-    const user = { id: userId };
+    const { supabase, user } = await getSessionUser();
+    const userId = user.id;
 
     const url = new URL(req.url);
     const organizationId = url.searchParams.get('organizationId');
     if (!organizationId) return NextResponse.json({ error: 'Missing organizationId' }, { status: 400 });
 
-    await requireOrganizationMember(supabaseServer, userId, organizationId);
+    await requireOrganizationMember(supabase, userId, organizationId);
 
-    // Fetch scores for the org's leads
-    const { data, error } = await supabaseServer.from('lead_scores').select('*');
+    // Fetch lead IDs belonging to this org
+    const { data: leads, error: leadsError } = await supabase
+      .from('leads')
+      .select('id')
+      .eq('organization_id', organizationId);
+
+    if (leadsError) throw new Error(leadsError.message);
+
+    const leadIds = leads?.map(l => l.id) || [];
+    if (leadIds.length === 0) {
+      return NextResponse.json({ data: [] });
+    }
+
+    // Fetch scores strictly for the org's leads
+    const { data, error } = await supabase
+      .from('lead_scores')
+      .select('*')
+      .in('lead_id', leadIds);
+
     if (error) throw new Error(error.message);
 
     return NextResponse.json({ data });
   } catch (err: unknown) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Internal Server Error' }, { status: 500 });
+    const message = err instanceof Error ? err.message : 'Internal Server Error';
+    if (message.includes('Unauthorized') || message.includes('token')) {
+      return NextResponse.json({ error: message }, { status: 401 });
+    }
+    if (message.includes('Forbidden')) {
+      return NextResponse.json({ error: message }, { status: 403 });
+    }
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

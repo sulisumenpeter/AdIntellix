@@ -1,8 +1,8 @@
-import { requireOrganizationMember, requireProjectOwnership, requireResourceOwnership } from '../../../../../lib/authorization';
+import { getSessionUser, requireOrganizationMember, requireProjectOwnership } from '../../../../../lib/authorization';
 import { rateLimitRequest, RATE_LIMITS } from '../../../../../lib/rate-limit';
 import { NextResponse } from 'next/server';
-import { createClient } from '../../../../../lib/supabase/server';
 import { env } from '../../../../../lib/env';
+import { encrypt } from '../../../../../lib/encryption';
 
 export async function GET(req: Request) {
   try {
@@ -11,13 +11,8 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Too Many Requests' }, { status: 429, headers: rateLimit.headers });
     }
 
-    
-      
-    const supabase = await createClient();
-    const userId = req.headers.get('x-user-id');
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const { supabase, user } = await getSessionUser();
+    const userId = user.id;
 
     const { searchParams } = new URL(req.url);
     const projectId = searchParams.get('projectId');
@@ -28,18 +23,17 @@ export async function GET(req: Request) {
     }
 
     // Verify access
-    // Replaced manual org check with centralized auth
-await requireOrganizationMember(supabase, userId, organizationId);
-
+    await requireOrganizationMember(supabase, userId, organizationId);
+    await requireProjectOwnership(supabase, projectId, organizationId);
 
     if (!env.GOOGLE_ADS_CLIENT_ID) {
       return NextResponse.json({ error: 'Google Ads OAuth not configured' }, { status: 500 });
     }
 
-    // Store state in redis or pass via state parameter (encrypted or JWT)
-    // For simplicity, we can serialize it into the state string as base64 JSON
-    const stateObj = { projectId, organizationId, userId: userId };
-    const state = Buffer.from(JSON.stringify(stateObj)).toString('base64');
+    // Encrypted state parameter (AES-256-GCM) with base64url encoding
+    const stateObj = { projectId, organizationId, userId, timestamp: Date.now() };
+    const encryptedState = encrypt(JSON.stringify(stateObj));
+    const state = Buffer.from(encryptedState, 'utf8').toString('base64url');
     
     const redirectUri = `${env.NEXT_PUBLIC_APP_URL}/api/google-ads/oauth/callback`;
     const scope = 'https://www.googleapis.com/auth/adwords';
@@ -48,6 +42,13 @@ await requireOrganizationMember(supabase, userId, organizationId);
 
     return NextResponse.json({ url: authUrl });
   } catch (error: unknown) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 });
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.includes('Unauthorized') || message.includes('token')) {
+      return NextResponse.json({ error: message }, { status: 401 });
+    }
+    if (message.includes('Forbidden')) {
+      return NextResponse.json({ error: message }, { status: 403 });
+    }
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

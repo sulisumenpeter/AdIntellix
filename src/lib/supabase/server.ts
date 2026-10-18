@@ -16,7 +16,7 @@ export async function createClient() {
     env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       auth: {
-        autoRefreshToken: !isPlaywright,
+        autoRefreshToken: false,
         persistSession: true,
         detectSessionInUrl: false
       },
@@ -32,7 +32,6 @@ export async function createClient() {
         setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
           try {
             cookiesToSet.forEach(({ name, value, options }) => {
-              if (value === '') return;
               cookieStore.set(name, value, options);
             })
           } catch (error) {}

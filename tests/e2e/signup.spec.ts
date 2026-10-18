@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Signup Flow', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
   const testEmail = `test.user.${Date.now()}@example.com`;
   const testPassword = 'StrongPassword123!';
 

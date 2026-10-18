@@ -15,21 +15,21 @@ export default defineConfig({
     userAgent: 'Playwright',
     baseURL: 'http://localhost:3000',
     trace: 'on-first-retry',
-    storageState: './.playwright/user.json',
   },
   projects: [
-    {
-      name: 'chromium',
-      use: { 
-        ...devices['Desktop Chrome'],
-        userAgent: devices['Desktop Chrome'].userAgent + ' Playwright'
-      },
-      dependencies: ['setup'],
-    },
     {
       name: 'setup',
       testMatch: /.*\.setup\.ts/,
       use: { storageState: { cookies: [], origins: [] } }
+    },
+    {
+      name: 'chromium',
+      use: { 
+        ...devices['Desktop Chrome'],
+        userAgent: devices['Desktop Chrome'].userAgent + ' Playwright',
+        storageState: './.playwright/user.json',
+      },
+      dependencies: ['setup'],
     }
   ],
   webServer: {

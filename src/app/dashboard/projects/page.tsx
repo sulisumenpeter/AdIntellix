@@ -36,12 +36,17 @@ export default function ProjectsPage() {
       const storedProjId = localStorage.getItem('adintelix_project_id');
       setActiveProjectId(storedProjId);
       
-      if (!currentOrgId) {
+      const isUuid = (val: string | null): val is string => !!val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
+
+      if (!isUuid(currentOrgId)) {
         // Fallback to fetching first org
         const { data: orgs } = await supabase.from('organizations').select('id').limit(1);
-        if (orgs && orgs.length > 0) {
-          currentOrgId = orgs[0].id;
-          localStorage.setItem('adintelix_org_id', currentOrgId!);
+        if (orgs && orgs.length > 0 && orgs[0].id) {
+          const validId = orgs[0].id;
+          currentOrgId = validId;
+          localStorage.setItem('adintelix_org_id', validId);
+        } else {
+          currentOrgId = null;
         }
       }
       

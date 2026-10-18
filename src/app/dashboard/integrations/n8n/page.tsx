@@ -8,6 +8,7 @@ export default function N8nIntegrationPage() {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   
+  const [organizationId, setOrganizationId] = useState<string>('');
   const [url, setUrl] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [hasApiKey, setHasApiKey] = useState(false);
@@ -20,24 +21,40 @@ export default function N8nIntegrationPage() {
     setLoading(true);
     setError(null);
     try {
-      const orgId = localStorage.getItem('adintelix_org_id');
+      let orgId = typeof window !== 'undefined' ? localStorage.getItem('adintelix_org_id') : null;
       if (!orgId) {
-        setError('No active organization selected.');
-        setLoading(false);
-        return;
+        try {
+          const orgRes = await fetch('/api/competitor-ads');
+          if (orgRes.ok) {
+            const orgData = await orgRes.json();
+            if (orgData?.organizationId) {
+              orgId = orgData.organizationId;
+              if (typeof window !== 'undefined' && orgId) {
+                localStorage.setItem('adintelix_org_id', orgId);
+              }
+            }
+          }
+        } catch {}
       }
 
-      const res = await fetch('/api/integrations/n8n', {
-        headers: {
-          'x-organization-id': orgId
-        }
-      });
+      const headers: Record<string, string> = {};
+      if (orgId) {
+        headers['x-organization-id'] = orgId;
+      }
+
+      const res = await fetch('/api/integrations/n8n', { headers });
       
       if (!res.ok) {
         throw new Error('Failed to load n8n configuration.');
       }
       
       const data = await res.json();
+      if (data.organizationId) {
+        setOrganizationId(data.organizationId);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('adintelix_org_id', data.organizationId);
+        }
+      }
       setUrl(data.url || '');
       setHasApiKey(data.hasApiKey);
     } catch (err) {
@@ -61,24 +78,27 @@ export default function N8nIntegrationPage() {
     setSuccessMessage(null);
 
     try {
-      const orgId = localStorage.getItem('adintelix_org_id');
-      if (!orgId) throw new Error('No organization selected');
+      const orgId = organizationId || (typeof window !== 'undefined' ? localStorage.getItem('adintelix_org_id') : null);
 
       const payload: Record<string, string> = { action: 'save', url };
+      if (orgId) payload.organizationId = orgId;
       if (apiKey) {
         payload.apiKey = apiKey;
       }
 
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (orgId) headers['x-organization-id'] = orgId;
+
       const res = await fetch('/api/integrations/n8n', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-organization-id': orgId
-        },
+        headers,
         body: JSON.stringify(payload)
       });
 
-      if (!res.ok) throw new Error('Failed to save configuration');
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || 'Failed to save configuration');
+      }
       
       setSuccessMessage('n8n integration settings saved successfully.');
       if (apiKey) {
@@ -98,19 +118,21 @@ export default function N8nIntegrationPage() {
     setError(null);
 
     try {
-      const orgId = localStorage.getItem('adintelix_org_id');
-      if (!orgId) throw new Error('No organization selected');
+      const orgId = organizationId || (typeof window !== 'undefined' ? localStorage.getItem('adintelix_org_id') : null);
+
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (orgId) headers['x-organization-id'] = orgId;
 
       const res = await fetch('/api/integrations/n8n', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-organization-id': orgId
-        },
-        body: JSON.stringify({ action: 'test' })
+        headers,
+        body: JSON.stringify({ action: 'test', organizationId: orgId || undefined })
       });
 
-      if (!res.ok) throw new Error('Test connection failed');
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || 'Test connection failed');
+      }
       setTestResult('success');
     } catch (err) {
       setTestResult('error');
@@ -119,14 +141,6 @@ export default function N8nIntegrationPage() {
       setTesting(false);
     }
   };
-
-  if (loading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
-      </div>
-    );
-  }
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -151,16 +165,21 @@ export default function N8nIntegrationPage() {
         </div>
       )}
 
-      <div className="bg-surface rounded-xl border border-border overflow-hidden shadow-sm">
-        <div className="p-6 border-b border-border">
-          <h2 className="text-lg font-medium text-slate-900 flex items-center gap-2">
-            <Settings className="w-5 h-5 text-indigo-500" />
-            Connection Settings
-          </h2>
-          <p className="text-sm text-slate-500 mt-1">
-            Configure your n8n instance URL and API credentials. Credentials are encrypted and securely stored on the server.
-          </p>
+      {loading ? (
+        <div className="flex h-64 items-center justify-center bg-surface rounded-xl border border-border">
+          <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
         </div>
+      ) : (
+        <div className="bg-surface rounded-xl border border-border overflow-hidden shadow-sm">
+          <div className="p-6 border-b border-border">
+            <h2 className="text-lg font-medium text-slate-900 flex items-center gap-2">
+              <Settings className="w-5 h-5 text-indigo-500" />
+              Connection Settings
+            </h2>
+            <p className="text-sm text-slate-500 mt-1">
+              Configure your n8n instance URL and API credentials. Credentials are encrypted and securely stored on the server.
+            </p>
+          </div>
 
         <form onSubmit={handleSave} className="p-6 space-y-4">
           <div>
@@ -228,6 +247,7 @@ export default function N8nIntegrationPage() {
           </div>
         </form>
       </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-surface rounded-xl border border-border overflow-hidden shadow-sm">
