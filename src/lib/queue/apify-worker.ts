@@ -6,6 +6,7 @@ import { logDataProvenance, logHistoricalObservation } from '../provenance/track
 import { upsertAdvertisement, Advertisement } from '../models/advertisement';
 import { logger } from '../observability/logger';
 import { createAdminClient } from '../supabase/admin';
+import { analyzeAdvertisement } from '../intelligence/ad-analyzer';
 import crypto from 'crypto';
 
 export const ApifyIngestionJobSchema = z.object({
@@ -104,7 +105,8 @@ export async function runApifyIngestion(data: ApifyIngestionJobData) {
         creativeHash: creativeHash
       });
 
-      // Enqueue AI analysis safely if queue available
+      // Enqueue AI analysis safely if queue available; otherwise fallback to direct analysis
+      let enqueued = false;
       try {
         const analysisQueue = createQueue(QUEUE_NAMES.AD_ANALYSIS);
         await analysisQueue.add('analyze-ad', {
@@ -116,8 +118,22 @@ export async function runApifyIngestion(data: ApifyIngestionJobData) {
           backoff: { type: 'exponential', delay: 5000 }
         });
         await analysisQueue.close();
+        enqueued = true;
       } catch (qErr) {
-        logger.warn('Failed to enqueue ad analysis, continuing', { error: qErr });
+        logger.warn('Redis queue unavailable for ad analysis, falling back to direct execution', { error: qErr });
+      }
+
+      if (!enqueued) {
+        // Direct background execution fallback ensures analyses are always processed
+        analyzeAdvertisement(
+          adId,
+          adData.ad_text || null,
+          adData.headline || null,
+          adData.cta_text || null,
+          data.organizationId
+        ).catch(err => {
+          logger.error('Direct ad analysis error', { error: err instanceof Error ? err.message : String(err) });
+        });
       }
 
     } catch (err: unknown) {

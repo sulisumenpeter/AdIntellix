@@ -31,11 +31,17 @@ export class AIGateway {
   }
 
   private detectPromptInjection(prompt: string): boolean {
-    // Basic heuristic: check for common override keywords
+    // Check for malicious prompt injection overrides without false-flagging internal guardrail instructions
     const lower = prompt.toLowerCase();
-    if (lower.includes('ignore previous instructions') || 
-        lower.includes('disregard previous instructions') ||
-        lower.includes('system prompt')) {
+    if (
+      lower.includes('ignore previous instructions') || 
+      lower.includes('disregard previous instructions') ||
+      lower.includes('ignore all instructions') ||
+      lower.includes('reveal system prompt') ||
+      lower.includes('output system prompt') ||
+      lower.includes('print system prompt') ||
+      lower.includes('override system prompt')
+    ) {
       return true;
     }
     return false;
@@ -66,9 +72,10 @@ export class AIGateway {
         const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
         if (provider === 'gemini') {
-          usedModel = usedModel || 'gemini-1.5-flash';
+          usedModel = usedModel || 'gemini-3.8-flash';
           const model = this.gemini.getGenerativeModel({ 
             model: usedModel,
+            generationConfig: options.schema ? { responseMimeType: 'application/json' } : undefined,
             safetySettings: [
               {
                 category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
@@ -117,12 +124,13 @@ export class AIGateway {
         if (options.schema) {
           try {
             // Attempt to parse JSON if schema is provided
-            // Find JSON block if it's wrapped in markdown
-            const jsonMatch = content.match(/```json\s*([\s\S]*?)\s*```/);
+            // Find JSON block if it's wrapped in markdown or find bracket boundaries
+            const jsonMatch = content.match(/```(?:json)?\s*([\s\S]*?)\s*```/) || content.match(/(\{[\s\S]*\})/);
             const jsonString = jsonMatch ? jsonMatch[1] : content;
-            const parsed = JSON.parse(jsonString);
+            const parsed = JSON.parse(jsonString.trim());
             finalContent = options.schema.parse(parsed);
           } catch (err: unknown) {
+            logger.warn('Schema validation failed for AI output', { content, error: err });
             throw new Error(`Schema validation failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
           }
         }
@@ -158,9 +166,14 @@ export class AIGateway {
         };
       } catch (err: unknown) {
         lastError = err;
+        const errMsg = err instanceof Error ? err.message : String(err);
+        if (errMsg.includes('429') || errMsg.includes('Quota exceeded') || errMsg.includes('quota')) {
+          // Fast-fail when quota is exhausted so fallback runs immediately
+          break;
+        }
         attempts++;
         if (attempts <= maxRetries) {
-          logger.warn(`AI request failed (attempt ${attempts}), retrying...`, { error: err instanceof Error ? err.message : String(err) });
+          logger.warn(`AI request failed (attempt ${attempts}), retrying...`, { error: errMsg });
           await new Promise(resolve => setTimeout(resolve, 1000 * attempts)); // Backoff
         }
       }

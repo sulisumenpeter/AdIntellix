@@ -13,7 +13,13 @@ export default function ProjectsPage() {
     [key: string]: unknown;
   }
 
+  interface Organization {
+    id: string;
+    name: string;
+  }
+
   const [projects, setProjects] = useState<Project[]>([]);
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [orgId, setOrgId] = useState<string | null>(null);
@@ -32,41 +38,54 @@ export default function ProjectsPage() {
       // Defer synchronous setState calls to avoid cascading render lint errors
       await Promise.resolve();
       
-      let currentOrgId = localStorage.getItem('adintelix_org_id');
-      const storedProjId = localStorage.getItem('adintelix_project_id');
-      setActiveProjectId(storedProjId);
-      
-      const isUuid = (val: string | null): val is string => !!val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
+      // 1. Fetch organizations belonging to the authenticated user via RLS
+      const { data: userOrgs, error: orgsError } = await supabase
+        .from('organizations')
+        .select('id, name');
 
-      if (!isUuid(currentOrgId)) {
-        // Fallback to fetching first org
-        const { data: orgs } = await supabase.from('organizations').select('id').limit(1);
-        if (orgs && orgs.length > 0 && orgs[0].id) {
-          const validId = orgs[0].id;
-          currentOrgId = validId;
-          localStorage.setItem('adintelix_org_id', validId);
-        } else {
-          currentOrgId = null;
+      if (orgsError) throw orgsError;
+
+      const validOrgs: Organization[] = (userOrgs as Organization[]) || [];
+      setOrganizations(validOrgs);
+
+      // 2. Resolve target organization: verify if localStorage has a valid org the current user actually belongs to
+      let currentOrgId = typeof window !== 'undefined' ? localStorage.getItem('adintelix_org_id') : null;
+      let matchedOrg = validOrgs.find((o: Organization) => o.id === currentOrgId);
+
+      // If localStorage org is missing, stale, or belongs to another user, fall back to user's first real organization
+      if (!matchedOrg && validOrgs.length > 0) {
+        matchedOrg = validOrgs[0];
+        currentOrgId = matchedOrg.id;
+        if (typeof window !== 'undefined' && currentOrgId) {
+          localStorage.setItem('adintelix_org_id', currentOrgId);
         }
       }
-      
-      setOrgId(currentOrgId);
 
-      if (!currentOrgId) {
+      const activeOrgId = matchedOrg ? matchedOrg.id : null;
+      setOrgId(activeOrgId);
+
+      // 3. Resolve active project
+      const storedProjId = typeof window !== 'undefined' ? localStorage.getItem('adintelix_project_id') : null;
+      setActiveProjectId(storedProjId);
+
+      if (!activeOrgId) {
+        setProjects([]);
         setLoading(false);
         return;
       }
 
+      // 4. Fetch projects for the validated organization
       const { data, error: fetchError } = await supabase
         .from('projects')
         .select('*')
-        .eq('organization_id', currentOrgId)
+        .eq('organization_id', activeOrgId)
         .order('created_at', { ascending: false });
         
       if (fetchError) throw fetchError;
       setProjects(data || []);
       
     } catch (err) {
+      console.error('Failed to load projects:', err);
       setError((err as Error).message);
     } finally {
       setLoading(false);
@@ -80,6 +99,27 @@ export default function ProjectsPage() {
     }, 0);
   }, []);
 
+  const handleOrgChange = async (newOrgId: string) => {
+    setOrgId(newOrgId);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('adintelix_org_id', newOrgId);
+      localStorage.removeItem('adintelix_project_id');
+    }
+    setActiveProjectId(null);
+    try {
+      const { data, error: fetchError } = await supabase
+        .from('projects')
+        .select('*')
+        .eq('organization_id', newOrgId)
+        .order('created_at', { ascending: false });
+      if (!fetchError) {
+        setProjects(data || []);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   const handleSetProject = (id: string) => {
     localStorage.setItem('adintelix_project_id', id);
     setActiveProjectId(id);
@@ -88,27 +128,64 @@ export default function ProjectsPage() {
 
   const handleSaveProject = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!orgId) return;
+    if (!formData.name.trim()) {
+      alert('Please enter a project name.');
+      return;
+    }
+
     setIsSaving(true);
     try {
+      // Re-verify user's valid organizations to guarantee ownership and prevent RLS violation
+      const { data: userOrgs } = await supabase.from('organizations').select('id, name');
+      const validOrgs: Organization[] = (userOrgs as Organization[]) || [];
+
+      let targetOrgId = orgId;
+      const matchedOrg = validOrgs.find((o: Organization) => o.id === targetOrgId) || validOrgs[0];
+
+      if (!matchedOrg) {
+        alert('Failed to save project: No organization found for your account. Please create an organization in Settings -> Organizations first.');
+        return;
+      }
+
+      targetOrgId = matchedOrg.id;
+      if (targetOrgId !== orgId) {
+        setOrgId(targetOrgId);
+        if (typeof window !== 'undefined' && targetOrgId) {
+          localStorage.setItem('adintelix_org_id', targetOrgId);
+        }
+      }
+
       if (editingProject) {
         const { error: updateError } = await supabase
           .from('projects')
-          .update({ name: formData.name, description: formData.description })
+          .update({ name: formData.name.trim(), description: formData.description.trim() || null })
           .eq('id', editingProject.id)
-          .eq('organization_id', orgId);
+          .eq('organization_id', targetOrgId);
         if (updateError) throw updateError;
       } else {
-        const { error: insertError } = await supabase
+        const { data: newProj, error: insertError } = await supabase
           .from('projects')
-          .insert({ name: formData.name, description: formData.description, organization_id: orgId });
+          .insert({ 
+            name: formData.name.trim(), 
+            description: formData.description.trim() || null, 
+            organization_id: targetOrgId 
+          })
+          .select()
+          .single();
         if (insertError) throw insertError;
+
+        if (newProj?.id) {
+          localStorage.setItem('adintelix_project_id', newProj.id);
+          setActiveProjectId(newProj.id);
+          window.dispatchEvent(new Event('storage'));
+        }
       }
       setEditingProject(null);
       setShowCreateModal(false);
       setFormData({ name: '', description: '' });
-      loadData();
+      await loadData();
     } catch (err) {
+      console.error('Failed to save project:', err);
       alert(`Failed to save project: ${(err as Error).message}`);
     } finally {
       setIsSaving(false);
@@ -137,14 +214,34 @@ export default function ProjectsPage() {
           <h3 className="text-2xl font-bold text-foreground">Projects</h3>
           <p className="text-muted-fg mt-1 text-sm">Manage projects within your organization to organize ad data.</p>
         </div>
-        <button 
-          onClick={() => { setEditingProject(null); setFormData({ name: '', description: '' }); setShowCreateModal(true); }}
-          disabled={!orgId}
-          className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
-          Create Project
-        </button>
+        <div className="flex items-center gap-3">
+          {organizations.length > 1 ? (
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold text-muted-fg uppercase tracking-wider">Org:</label>
+              <select 
+                value={orgId || ''} 
+                onChange={(e) => handleOrgChange(e.target.value)}
+                className="bg-surface border border-border text-foreground rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500"
+              >
+                {organizations.map(org => (
+                  <option key={org.id} value={org.id}>{org.name}</option>
+                ))}
+              </select>
+            </div>
+          ) : organizations.length === 1 ? (
+            <span className="text-xs font-medium text-muted-fg bg-surface px-3 py-1.5 rounded-lg border border-border">
+              {organizations[0].name}
+            </span>
+          ) : null}
+          <button 
+            onClick={() => { setEditingProject(null); setFormData({ name: '', description: '' }); setShowCreateModal(true); }}
+            disabled={!orgId}
+            className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors shadow-sm disabled:opacity-50 flex items-center gap-2"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+            Create Project
+          </button>
+        </div>
       </div>
 
       {error && (
