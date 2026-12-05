@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { resolveActiveOrgProject } from '@/lib/client/resolve-org-project';
 
 export default function LandingPageMatchPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -8,10 +9,10 @@ export default function LandingPageMatchPage() {
   const [organizationId, setOrganizationId] = useState<string>('');
   const [projectId, setProjectId] = useState<string>('');
   const [fetching, setFetching] = useState(true);
-  
+
   const [adId, setAdId] = useState('');
   const [destUrl, setDestUrl] = useState('');
-  
+
   // Tracking states: idle | submitting | pending | processing | completed | failed
   type AnalysisState = 'idle' | 'submitting' | 'pending' | 'processing' | 'completed' | 'failed';
   const [analysisState, setAnalysisState] = useState<AnalysisState>('idle');
@@ -63,66 +64,82 @@ export default function LandingPageMatchPage() {
     }
   }, []);
 
-  const fetchAds = useCallback(async (orgId: string, pId: string) => {
+  const fetchAds = useCallback(async (orgId: string, pId: string, allowRecovery = true) => {
     if (!orgId || !pId || orgId === '00000000-0000-0000-0000-000000000000') {
       return;
     }
     setLoadingAds(true);
     setAdsError(null);
     try {
-      const res = await fetch(`/api/competitor-ads?orgId=${orgId}&projectId=${pId}`);
-      if (res.ok) {
-        const json = await res.json();
-        const adsList: AdvertisementItem[] = Array.isArray(json.ads) ? json.ads : [];
-        setAds(adsList);
-      } else {
+      let currentOrgId = orgId;
+      let currentProjId = pId;
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const res = await fetch(`/api/competitor-ads?orgId=${currentOrgId}&projectId=${currentProjId}`);
+        if (res.ok) {
+          const json = await res.json();
+          const adsList: AdvertisementItem[] = Array.isArray(json.ads) ? json.ads : [];
+          setAds(adsList);
+          return;
+        }
+
+        if ((res.status === 403 || res.status === 404) && allowRecovery && attempt === 0) {
+          const resolved = await resolveActiveOrgProject(true);
+          if (
+            resolved.organizationId &&
+            resolved.projectId &&
+            (resolved.organizationId !== currentOrgId || resolved.projectId !== currentProjId)
+          ) {
+            currentOrgId = resolved.organizationId;
+            currentProjId = resolved.projectId;
+            setOrganizationId(currentOrgId);
+            setProjectId(currentProjId);
+            await fetchMatches(currentOrgId, currentProjId);
+            continue;
+          }
+        }
+
         const errJson = await res.json().catch(() => ({}));
         setAdsError(errJson.error || 'Failed to load project advertisements');
+        return;
       }
     } catch (err: unknown) {
       setAdsError(err instanceof Error ? err.message : 'Error fetching advertisements');
     } finally {
       setLoadingAds(false);
     }
-  }, []);
+  }, [fetchMatches]);
 
-  // Initialize org and project from storage or session API
+  const reloadActiveContext = useCallback(async (forceRefresh = false) => {
+    const resolved = await resolveActiveOrgProject(forceRefresh);
+    setOrganizationId(resolved.organizationId);
+    setProjectId(resolved.projectId);
+    if (resolved.organizationId && resolved.projectId) {
+      await Promise.all([
+        fetchMatches(resolved.organizationId, resolved.projectId),
+        fetchAds(resolved.organizationId, resolved.projectId, false)
+      ]);
+    } else {
+      setFetching(false);
+    }
+  }, [fetchMatches, fetchAds]);
+
+  // Initialize org and project from authenticated session (validating cached storage)
   useEffect(() => {
     let cancelled = false;
 
     const init = async () => {
-      let orgId = localStorage.getItem('adintelix_org_id') || '';
-      let pId = localStorage.getItem('adintelix_project_id') || '';
-
-      if (!orgId || orgId === '00000000-0000-0000-0000-000000000000' || !pId || pId === '00000000-0000-0000-0000-000000000000') {
-        try {
-          const res = await fetch('/api/competitor-ads');
-          const data = await res.json();
-          if (cancelled) return;
-          if (data.organizationId) {
-            orgId = data.organizationId;
-            setOrganizationId(orgId);
-            try { localStorage.setItem('adintelix_org_id', orgId); } catch {}
-          }
-          if (data.projects && data.projects.length > 0) {
-            pId = data.projects[0].id;
-            setProjectId(pId);
-            try { localStorage.setItem('adintelix_project_id', pId); } catch {}
-          }
-          if (orgId && pId) {
-            fetchMatches(orgId, pId);
-            fetchAds(orgId, pId);
-          }
-        } catch (err) {
-          console.error('Failed to resolve active org/project:', err);
-        }
+      const resolved = await resolveActiveOrgProject();
+      if (cancelled) return;
+      setOrganizationId(resolved.organizationId);
+      setProjectId(resolved.projectId);
+      if (resolved.organizationId && resolved.projectId) {
+        await Promise.all([
+          fetchMatches(resolved.organizationId, resolved.projectId),
+          fetchAds(resolved.organizationId, resolved.projectId)
+        ]);
       } else {
-        await Promise.resolve();
-        if (cancelled) return;
-        setOrganizationId(orgId);
-        setProjectId(pId);
-        fetchMatches(orgId, pId);
-        fetchAds(orgId, pId);
+        setFetching(false);
       }
     };
 
@@ -308,8 +325,8 @@ export default function LandingPageMatchPage() {
           <h3 className="text-2xl font-bold text-foreground">Ad-to-Landing-Page Match</h3>
           <p className="text-muted-fg mt-1 text-sm">Analyze message continuity between ad creatives and their final destination URLs.</p>
         </div>
-        <button 
-          onClick={() => { fetchMatches(organizationId, projectId); fetchAds(organizationId, projectId); }} 
+        <button
+          onClick={() => void reloadActiveContext(true)}
           className="bg-background text-foreground border border-border px-4 py-2 rounded-lg hover:bg-surface-hover transition-colors font-medium shadow-sm flex items-center gap-2"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
@@ -327,8 +344,8 @@ export default function LandingPageMatchPage() {
             <div>
               <p className="font-semibold text-indigo-950 text-sm">
                 {analysisState === 'submitting' ? 'Submitting analysis job...' :
-                 analysisState === 'pending' ? 'Analysis queued in background — waiting for worker...' :
-                 'Analyzing ad congruence with live landing page...'}
+                  analysisState === 'pending' ? 'Analysis queued in background — waiting for worker...' :
+                    'Analyzing ad congruence with live landing page...'}
               </p>
               <p className="text-xs text-indigo-700 mt-0.5">
                 Fetching destination page, extracting hook, offer, and CTA promises, and computing match score.
@@ -413,7 +430,7 @@ export default function LandingPageMatchPage() {
             ) : adsError ? (
               <div className="py-2 px-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-center justify-between">
                 <span>{adsError}</span>
-                <button type="button" onClick={() => fetchAds(organizationId, projectId)} className="underline font-semibold ml-2">Retry</button>
+                <button type="button" onClick={() => void reloadActiveContext(true)} className="underline font-semibold ml-2">Retry</button>
               </div>
             ) : ads.length > 0 && !isCustomAdId ? (
               <div className="space-y-1.5">
@@ -437,12 +454,12 @@ export default function LandingPageMatchPage() {
             ) : (
               <div className="space-y-1.5">
                 <div className="flex gap-2">
-                  <input 
-                    type="text" 
-                    placeholder="e.g. 1234567890" 
-                    value={adId} 
+                  <input
+                    type="text"
+                    placeholder="e.g. 1234567890"
+                    value={adId}
                     disabled={isBusy}
-                    onChange={e => setAdId(e.target.value)} 
+                    onChange={e => setAdId(e.target.value)}
                     className="w-full bg-background border border-border text-foreground rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-shadow disabled:opacity-60"
                   />
                   {ads.length > 0 && (
@@ -464,19 +481,19 @@ export default function LandingPageMatchPage() {
           </div>
           <div className="flex-1">
             <label className="block text-xs font-medium text-muted-fg mb-1">Destination URL</label>
-            <input 
-              type="url" 
-              placeholder="https://example.com/landing-page" 
-              value={destUrl} 
+            <input
+              type="url"
+              placeholder="https://example.com/landing-page"
+              value={destUrl}
               disabled={isBusy}
-              onChange={e => setDestUrl(e.target.value)} 
+              onChange={e => setDestUrl(e.target.value)}
               className="w-full bg-background border border-border text-foreground rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-shadow disabled:opacity-60"
             />
           </div>
           <div className="flex items-end">
-            <button 
-              onClick={handleAnalyze} 
-              disabled={isBusy || !adId || !destUrl} 
+            <button
+              onClick={handleAnalyze}
+              disabled={isBusy || !adId || !destUrl}
               className="w-full md:w-auto bg-indigo-600 text-white px-6 py-2 rounded-lg disabled:opacity-50 font-medium hover:bg-indigo-700 transition-colors shadow-sm flex justify-center items-center gap-2 cursor-pointer disabled:cursor-not-allowed"
             >
               {isBusy ? (
@@ -491,7 +508,7 @@ export default function LandingPageMatchPage() {
           </div>
         </div>
       </div>
-      
+
       {fetching ? (
         <div className="flex justify-center items-center py-20">
           <svg className="animate-spin h-8 w-8 text-indigo-600" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
@@ -508,13 +525,12 @@ export default function LandingPageMatchPage() {
           ) : matches.map(match => {
             const isNewlyCompleted = match.id === newlyMatchedId;
             return (
-              <div 
-                key={match.id} 
-                className={`bg-surface p-6 border rounded-xl shadow-sm flex flex-col md:flex-row gap-6 hover:shadow transition-all ${
-                  isNewlyCompleted 
-                    ? 'border-indigo-500 ring-2 ring-indigo-400/40 bg-indigo-50/10' 
-                    : 'border-border'
-                }`}
+              <div
+                key={match.id}
+                className={`bg-surface p-6 border rounded-xl shadow-sm flex flex-col md:flex-row gap-6 hover:shadow transition-all ${isNewlyCompleted
+                  ? 'border-indigo-500 ring-2 ring-indigo-400/40 bg-indigo-50/10'
+                  : 'border-border'
+                  }`}
               >
                 <div className="flex-1">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-2">
@@ -536,7 +552,7 @@ export default function LandingPageMatchPage() {
                       {new Date(match.crawled_at || match.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                     </div>
                   </div>
-                  
+
                   <div className="mb-5 bg-background rounded-lg border border-border overflow-hidden">
                     <div className="px-4 py-3 border-b border-border bg-surface-hover flex items-center gap-2">
                       <svg className="w-4 h-4 text-muted-fg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" /></svg>
@@ -567,13 +583,13 @@ export default function LandingPageMatchPage() {
                       ) : (
                         <p className="text-sm text-muted-fg italic">No significant mismatches detected.</p>
                       )}
-                      
+
                       <div className="mt-4">
                         <p className="text-xs font-semibold text-muted-fg uppercase tracking-wider mb-1">Evidence</p>
                         <p className="text-sm text-foreground">{match.supporting_evidence}</p>
                       </div>
                     </div>
-                    
+
                     <div>
                       <div className="flex items-center gap-1.5 font-semibold text-indigo-700 mb-2">
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
@@ -594,19 +610,18 @@ export default function LandingPageMatchPage() {
                     </div>
                   </div>
                 </div>
-                
+
                 <div className="w-full md:w-72 bg-background border border-border p-5 rounded-lg flex flex-col shrink-0">
                   <div className="flex items-center justify-between mb-5 pb-5 border-b border-border">
                     <span className="text-sm font-semibold text-foreground">Overall Match Score</span>
-                    <div className={`text-3xl font-bold ${
-                      match.overall_score >= 80 ? 'text-green-600' :
+                    <div className={`text-3xl font-bold ${match.overall_score >= 80 ? 'text-green-600' :
                       match.overall_score >= 50 ? 'text-yellow-600' :
-                      'text-red-600'
-                    }`}>
+                        'text-red-600'
+                      }`}>
                       {match.overall_score}<span className="text-sm text-muted-fg font-normal">/100</span>
                     </div>
                   </div>
-                  
+
                   <div className="space-y-4">
                     <div>
                       <div className="flex justify-between text-sm mb-1.5">

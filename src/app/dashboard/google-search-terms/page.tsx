@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { resolveActiveOrgProject } from '@/lib/client/resolve-org-project';
 
 export default function GoogleSearchTermsPage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -28,7 +29,11 @@ export default function GoogleSearchTermsPage() {
     }
   };
 
-  const fetchSearchTerms = async (orgId: string, pId: string, classification = 'all') => {
+  const fetchSearchTerms = useCallback(async (orgId: string, pId: string, classification = 'all') => {
+    if (!orgId || !pId) {
+      setFetching(false);
+      return;
+    }
     setFetching(true);
     try {
       const res = await fetch(`/api/google-ads/search-terms?organizationId=${orgId}&projectId=${pId}&classification=${classification}`);
@@ -38,18 +43,20 @@ export default function GoogleSearchTermsPage() {
       console.error(e);
     }
     setFetching(false);
-  };
+  }, []);
 
   useEffect(() => {
-    const orgId = localStorage.getItem('adintelix_org_id') || '00000000-0000-0000-0000-000000000000';
-    const pId = localStorage.getItem('adintelix_project_id') || '00000000-0000-0000-0000-000000000000';
-    setTimeout(() => {
-      setOrganizationId(orgId);
-      setProjectId(pId);
-      fetchSearchTerms(orgId, pId, filterClass);
-      fetchConnections(orgId, pId);
-    }, 0);
-  }, [filterClass]);
+    const init = async () => {
+      const resolved = await resolveActiveOrgProject();
+      setOrganizationId(resolved.organizationId);
+      setProjectId(resolved.projectId);
+      await Promise.all([
+        fetchSearchTerms(resolved.organizationId, resolved.projectId, filterClass),
+        resolved.organizationId ? fetchConnections(resolved.organizationId, resolved.projectId) : Promise.resolve(),
+      ]);
+    };
+    void init();
+  }, [filterClass, fetchSearchTerms]);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">

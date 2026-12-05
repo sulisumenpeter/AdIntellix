@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { resolveActiveOrgProject } from '@/lib/client/resolve-org-project';
 
 interface InputFieldProps {
   name?: string;
@@ -12,12 +13,12 @@ interface InputFieldProps {
 const InputField = ({ placeholder, value, onChange }: InputFieldProps) => (
   <div>
     <label className="block text-xs font-medium text-muted-fg mb-1">{placeholder}</label>
-    <input 
-      required 
-      placeholder={placeholder} 
-      className="w-full bg-background border border-border text-foreground rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-shadow" 
-      value={value} 
-      onChange={onChange} 
+    <input
+      required
+      placeholder={placeholder}
+      className="w-full bg-background border border-border text-foreground rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-shadow"
+      value={value}
+      onChange={onChange}
     />
   </div>
 );
@@ -33,7 +34,11 @@ export default function CreativeBriefsPage() {
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
 
-  const fetchBriefs = async (orgId: string) => {
+  const fetchBriefs = useCallback(async (orgId: string) => {
+    if (!orgId) {
+      setFetching(false);
+      return;
+    }
     setFetching(true);
     try {
       const res = await fetch(`/api/creative-briefs?organizationId=${orgId}`);
@@ -43,21 +48,17 @@ export default function CreativeBriefsPage() {
       console.error(e);
     }
     setFetching(false);
-  };
+  }, []);
 
   useEffect(() => {
-    const orgId = localStorage.getItem('adintelix_org_id') || '00000000-0000-0000-0000-000000000000';
-    const projId = localStorage.getItem('adintelix_project_id') || '00000000-0000-0000-0000-000000000000';
-    
-    setTimeout(() => {
-      setOrganizationId(orgId);
-      setProjectId(projId);
-    }, 0);
-
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchBriefs(orgId);
-   
-  }, []);
+    const init = async () => {
+      const resolved = await resolveActiveOrgProject();
+      setOrganizationId(resolved.organizationId);
+      setProjectId(resolved.projectId);
+      await fetchBriefs(resolved.organizationId);
+    };
+    void init();
+  }, [fetchBriefs]);
   const submitBrief = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -87,7 +88,7 @@ export default function CreativeBriefsPage() {
         <h3 className="text-2xl font-bold text-foreground">Creative Brief Scorer</h3>
         <p className="text-muted-fg mt-1 text-sm">Evaluate and score your ad concepts against AI-detected competitor benchmarks.</p>
       </div>
-      
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-5 bg-surface p-6 rounded-xl border border-border shadow-sm">
           <div className="flex items-center gap-3 mb-6">
@@ -97,15 +98,15 @@ export default function CreativeBriefsPage() {
             <h4 className="text-lg font-semibold text-foreground">Submit New Brief</h4>
           </div>
           <form onSubmit={submitBrief} className="space-y-4">
-            <InputField placeholder="Concept Name" value={formData.concept} onChange={(e) => setFormData({...formData, concept: e.target.value})} />
-            <InputField placeholder="Hook" value={formData.hook} onChange={(e) => setFormData({...formData, hook: e.target.value})} />
-            <InputField placeholder="Offer" value={formData.offer} onChange={(e) => setFormData({...formData, offer: e.target.value})} />
-            <InputField placeholder="Call to Action (CTA)" value={formData.cta} onChange={(e) => setFormData({...formData, cta: e.target.value})} />
-            <InputField placeholder="Messaging Theme" value={formData.messagingTheme} onChange={(e) => setFormData({...formData, messagingTheme: e.target.value})} />
-            <InputField placeholder="Format (e.g. Video, Image)" value={formData.format} onChange={(e) => setFormData({...formData, format: e.target.value})} />
-            <InputField placeholder="Target Audience" value={formData.targetAudience} onChange={(e) => setFormData({...formData, targetAudience: e.target.value})} />
-            <InputField placeholder="Destination Intent" value={formData.destinationIntent} onChange={(e) => setFormData({...formData, destinationIntent: e.target.value})} />
-            
+            <InputField placeholder="Concept Name" value={formData.concept} onChange={(e) => setFormData({ ...formData, concept: e.target.value })} />
+            <InputField placeholder="Hook" value={formData.hook} onChange={(e) => setFormData({ ...formData, hook: e.target.value })} />
+            <InputField placeholder="Offer" value={formData.offer} onChange={(e) => setFormData({ ...formData, offer: e.target.value })} />
+            <InputField placeholder="Call to Action (CTA)" value={formData.cta} onChange={(e) => setFormData({ ...formData, cta: e.target.value })} />
+            <InputField placeholder="Messaging Theme" value={formData.messagingTheme} onChange={(e) => setFormData({ ...formData, messagingTheme: e.target.value })} />
+            <InputField placeholder="Format (e.g. Video, Image)" value={formData.format} onChange={(e) => setFormData({ ...formData, format: e.target.value })} />
+            <InputField placeholder="Target Audience" value={formData.targetAudience} onChange={(e) => setFormData({ ...formData, targetAudience: e.target.value })} />
+            <InputField placeholder="Destination Intent" value={formData.destinationIntent} onChange={(e) => setFormData({ ...formData, destinationIntent: e.target.value })} />
+
             <button disabled={loading} type="submit" className="w-full mt-2 bg-indigo-600 text-white px-5 py-2.5 rounded-lg disabled:opacity-50 font-medium hover:bg-indigo-700 transition-colors shadow-sm flex justify-center items-center gap-2">
               {loading ? (
                 <><svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Scoring...</>

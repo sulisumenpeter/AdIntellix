@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { resolveActiveOrgProject } from '@/lib/client/resolve-org-project';
 
 export default function AdFatiguePage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -25,27 +26,12 @@ export default function AdFatiguePage() {
   }, []);
 
   useEffect(() => {
-    let orgId = typeof window !== 'undefined' ? localStorage.getItem('adintelix_org_id') : null;
     const init = async () => {
-      if (!orgId || orgId === '00000000-0000-0000-0000-000000000000') {
-        try {
-          const res = await fetch('/api/competitor-ads');
-          if (res.ok) {
-            const data = await res.json();
-            if (data?.organizationId) {
-              orgId = data.organizationId;
-              if (typeof window !== 'undefined' && orgId) {
-                localStorage.setItem('adintelix_org_id', orgId);
-              }
-            }
-          }
-        } catch { }
-      }
-      const activeOrgId = orgId || '';
-      setOrganizationId(activeOrgId);
-      await fetchReports(activeOrgId);
+      const resolved = await resolveActiveOrgProject();
+      setOrganizationId(resolved.organizationId);
+      await fetchReports(resolved.organizationId);
     };
-    init();
+    void init();
   }, [fetchReports]);
 
   return (

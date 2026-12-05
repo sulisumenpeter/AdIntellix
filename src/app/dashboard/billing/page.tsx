@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { resolveActiveOrgProject } from '@/lib/client/resolve-org-project';
 import { CreditCard, AlertCircle, CheckCircle2, Clock, Calendar, Receipt, ShieldAlert } from 'lucide-react';
 
 export default function BillingPage() {
@@ -41,16 +42,16 @@ export default function BillingPage() {
   };
 
   useEffect(() => {
-    const orgId = localStorage.getItem('adintelix_org_id') || '';
-    
-    setTimeout(() => {
-      setOrganizationId(orgId);
-      if (orgId) {
-        fetchBillingData(orgId);
+    const init = async () => {
+      const resolved = await resolveActiveOrgProject();
+      setOrganizationId(resolved.organizationId);
+      if (resolved.organizationId) {
+        await fetchBillingData(resolved.organizationId);
       } else {
         setLoading(false);
       }
-    }, 0);
+    };
+    void init();
   }, []);
 
   const handleCheckout = async () => {
