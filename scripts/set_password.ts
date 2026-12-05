@@ -19,7 +19,7 @@ const userId = '051c4ffe-f00a-47a8-a300-13f8f412161b';
 
 async function setPassword() {
     console.log('Setting test password for E2E verification...');
-    const { data, error } = await adminSupabase.auth.admin.updateUserById(
+    const { error } = await adminSupabase.auth.admin.updateUserById(
         userId,
         { password: 'TestPassword123!' }
     );

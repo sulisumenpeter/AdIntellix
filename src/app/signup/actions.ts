@@ -9,13 +9,17 @@ export async function signup(formData: FormData) {
   const supabase = await createClient()
   const adminSupabase = createAdminClient()
 
-  const fullName = formData.get('fullName') as string
-  const email = formData.get('email') as string
-  const password = formData.get('password') as string
-  const confirmPassword = formData.get('confirmPassword') as string
+  const fullName = ((formData.get('fullName') as string) || '').trim()
+  const email = ((formData.get('email') as string) || '').trim()
+  const password = (formData.get('password') as string) || ''
+  const confirmPassword = (formData.get('confirmPassword') as string) || ''
   
   if (!email || !password || !fullName) {
     redirect('/signup?error=All fields are required')
+  }
+
+  if (password.length < 6) {
+    redirect('/signup?error=Password must be at least 6 characters')
   }
 
   if (password !== confirmPassword) {
@@ -34,7 +38,11 @@ export async function signup(formData: FormData) {
 
   if (error) {
     console.error('Supabase signup error:', error)
-    redirect(`/signup?error=${encodeURIComponent(error.message)}`)
+    const isUnreachable = error.status === 0 || error.message === 'fetch failed'
+    const message = isUnreachable
+      ? 'Unable to reach Supabase Auth (verify NEXT_PUBLIC_SUPABASE_URL in .env.local).'
+      : error.message
+    redirect(`/signup?error=${encodeURIComponent(message)}`)
   }
 
   if (data.user) {

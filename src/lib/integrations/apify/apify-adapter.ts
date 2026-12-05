@@ -53,11 +53,11 @@ export class ApifyAdapter {
    */
   private async fetchWithRetry(url: string, options: RequestInit): Promise<Response> {
     let attempt = 0;
-    
+
     while (attempt <= this.maxRetries) {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
-      
+
       try {
         const response = await fetch(url, {
           ...options,
@@ -99,7 +99,7 @@ export class ApifyAdapter {
 
       } catch (error: unknown) {
         clearTimeout(timeoutId);
-        
+
         const err = error as Error;
         if (err.name === 'AbortError') {
           console.warn(`[ApifyAdapter] Request timeout on attempt ${attempt}`);
@@ -116,7 +116,7 @@ export class ApifyAdapter {
         attempt++;
       }
     }
-    
+
     throw new ApifyAdapterError('Unexpected retry loop exit', undefined, false);
   }
 
@@ -125,23 +125,23 @@ export class ApifyAdapter {
    */
   async runFacebookAdsLibraryActor(searchUrl: string, resultsLimit: number = 10): Promise<NormalizedAdData[]> {
     const actorId = 'automation-lab~facebook-ads-library';
-    
+
     console.log(`[ApifyAdapter] Starting scrape for URL: ${searchUrl}`);
-    
+
     // We use the run-sync-get-dataset-items endpoint for convenience,
     // which starts the run, waits, and returns the dataset.
     // If it takes longer than 120s it might time out the request, 
     // but we have fetchWithRetry which can handle transient issues.
     // For a fully robust production system over 2 mins, we would poll.
     // Here we'll use a standard run start and poll.
-    
+
     const runUrl = `https://api.apify.com/v2/acts/${actorId}/runs`;
-    
+
     let query = '';
     try {
       const urlObj = new URL(searchUrl);
       query = urlObj.searchParams.get('q') || '';
-    } catch {}
+    } catch { }
 
     const input = {
       urls: [searchUrl],
@@ -160,41 +160,41 @@ export class ApifyAdapter {
       method: 'POST',
       body: JSON.stringify(input)
     });
-    
+
     const runData = await runRes.json();
     const runId = runData.data.id;
     const datasetId = runData.data.defaultDatasetId;
-    
+
     console.log(`[ApifyAdapter] Started run ${runId}, dataset ${datasetId}`);
 
     // 2. Poll for completion
     let isFinished = false;
     const pollUrl = `https://api.apify.com/v2/actor-runs/${runId}`;
-    
+
     while (!isFinished) {
       // wait 5 seconds between polls
       await new Promise(r => setTimeout(r, 5000));
-      
+
       const pollRes = await this.fetchWithRetry(pollUrl, { method: 'GET' });
       const pollData = await pollRes.json();
       const status = pollData.data.status;
-      
+
       if (status === 'SUCCEEDED') {
         isFinished = true;
       } else if (status === 'FAILED' || status === 'ABORTED' || status === 'TIMED-OUT') {
         throw new ApifyAdapterError(`Apify run failed with status: ${status}`);
       }
     }
-    
+
     // 3. Fetch dataset
     const datasetUrl = `https://api.apify.com/v2/datasets/${datasetId}/items`;
     const dataRes = await this.fetchWithRetry(datasetUrl, { method: 'GET' });
     const items = await dataRes.json();
-    
+
     if (!Array.isArray(items)) {
-       throw new ApifyAdapterError('Unexpected dataset format returned');
+      throw new ApifyAdapterError('Unexpected dataset format returned');
     }
-    
+
     return items.map(item => this.normalizeData(item));
   }
 
@@ -206,16 +206,16 @@ export class ApifyAdapter {
     // Extract ID from adLibraryUrl if possible
     let extractedId = rawData.adArchiveId || rawData.id || rawData.adId || '';
     const sourceUrl = rawData.adLibraryUrl || rawData.url || '';
-    
+
     if (!extractedId && sourceUrl) {
       try {
         const urlObj = new URL(sourceUrl);
         extractedId = urlObj.searchParams.get('id') || '';
-      } catch (e) {
+      } catch {
         // invalid URL, ignore
       }
     }
-    
+
     return {
       external_ad_id: String(extractedId),
       platform: 'meta',

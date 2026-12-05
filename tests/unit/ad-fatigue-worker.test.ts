@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
-import * as fatigueDetector from '../../src/lib/intelligence/ad-fatigue-detector';
 
 vi.mock('bullmq', () => ({
   Worker: class {

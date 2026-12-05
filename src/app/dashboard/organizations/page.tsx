@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
 export default function OrganizationsPage() {
@@ -32,7 +32,7 @@ export default function OrganizationsPage() {
   const [editName, setEditName] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -56,14 +56,13 @@ export default function OrganizationsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [supabase]);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     setTimeout(() => {
       loadData();
     }, 0);
-  }, []);
+  }, [loadData]);
 
   const handleUpdateOrg = async (e: React.FormEvent) => {
     e.preventDefault();

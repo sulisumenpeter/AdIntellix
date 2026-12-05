@@ -1,4 +1,4 @@
-import { Queue, Worker, QueueEvents } from 'bullmq';
+import { Queue } from 'bullmq';
 import { env } from '../env';
 import IORedis from 'ioredis';
 
@@ -9,6 +9,15 @@ const isTls = redisUrl.startsWith('rediss://');
 export const redisConnection = new IORedis(redisUrl, {
   maxRetriesPerRequest: null,
   ...(isTls && { tls: { servername: parsedUrl.hostname } })
+});
+
+let lastRedisWarnAt = 0;
+redisConnection.on('error', (err) => {
+  const now = Date.now();
+  if (now - lastRedisWarnAt > 15000) {
+    lastRedisWarnAt = now;
+    console.warn('BullMQ Redis/Valkey connection error:', err.message);
+  }
 });
 
 export const QUEUE_NAMES = {
@@ -27,7 +36,7 @@ export const QUEUE_NAMES = {
 };
 
 export function createQueue(name: string) {
-  return new Queue(name, { 
+  return new Queue(name, {
     connection: redisConnection,
     defaultJobOptions: {
       attempts: 3,

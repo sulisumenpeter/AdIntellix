@@ -18,7 +18,6 @@ export default function PricingPage() {
     const orgId = localStorage.getItem('adintellix_selected_org') || localStorage.getItem('adintelix_org_id');
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setOrganizationId(orgId || null);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(false);
   }, []);
 
@@ -34,7 +33,7 @@ export default function PricingPage() {
     try {
       // Fetch the actual environment variable safely provided to the client via NEXT_PUBLIC prefix
       const priceId = process.env.NEXT_PUBLIC_PADDLE_PRO_PRICE_ID;
-      
+
       if (!priceId) {
         setError('Paddle pricing configuration and plan IDs are currently missing from the frontend configuration.');
         setCheckoutLoading(false);
@@ -58,10 +57,10 @@ export default function PricingPage() {
       } else {
         const err = await res.json();
         if (res.status === 401) {
-           router.push('/login');
+          router.push('/login');
         } else {
-           setError(`Checkout error: ${err.error || 'Unknown error'}`);
-           setCheckoutLoading(false);
+          setError(`Checkout error: ${err.error || 'Unknown error'}`);
+          setCheckoutLoading(false);
         }
       }
     } catch (e) {
@@ -149,7 +148,7 @@ export default function PricingPage() {
                   <span>Reports and CSV exports</span>
                 </li>
               </ul>
-              <Link 
+              <Link
                 href={organizationId ? "/dashboard" : "/signup"}
                 className="w-full py-3 px-6 text-center border-2 border-border rounded-lg font-bold text-foreground hover:bg-surface-hover hover:border-indigo-200 transition-colors"
               >
@@ -194,7 +193,7 @@ export default function PricingPage() {
                   <span>Ad Fatigue Analysis & Alerts</span>
                 </li>
               </ul>
-              <button 
+              <button
                 onClick={handleCheckout}
                 disabled={loading || checkoutLoading}
                 className="w-full py-3 px-6 text-center bg-white rounded-lg font-bold text-indigo-700 hover:bg-indigo-50 transition-colors shadow-sm disabled:opacity-75 disabled:cursor-not-allowed flex items-center justify-center gap-2"
@@ -213,7 +212,7 @@ export default function PricingPage() {
         <section className="py-20 bg-surface border-t border-border px-8">
           <div className="max-w-4xl mx-auto">
             <h2 className="text-3xl font-bold mb-12 text-center">Feature Comparison</h2>
-            
+
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -316,4 +315,4 @@ export default function PricingPage() {
     </div>
   );
 }
- 
+

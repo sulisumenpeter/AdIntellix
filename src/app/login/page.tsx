@@ -3,7 +3,7 @@
 import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { login } from './actions';
+import { login, loginAsTestUser } from './actions';
 import { Eye, EyeOff } from 'lucide-react';
 
 function LoginForm() {
@@ -174,6 +174,17 @@ function LoginForm() {
           <p className="mt-8 text-center text-sm text-muted-fg">
             Don&apos;t have an account? <Link href="/signup" className="font-medium text-indigo-600 hover:text-indigo-500 transition-colors">Sign up</Link>
           </p>
+          {process.env.NODE_ENV !== 'production' && (
+            <form action={loginAsTestUser} className="mt-4 pt-4 border-t border-border text-center">
+              <button
+                type="submit"
+                data-testid="test-dashboard-button"
+                className="inline-flex items-center justify-center w-full py-2.5 px-4 rounded-lg border border-border bg-surface text-foreground hover:bg-surface-hover text-sm font-medium transition-colors cursor-pointer"
+              >
+                Test Dashboard (Instant Workspace Login) &rarr;
+              </button>
+            </form>
+          )}
         </div>
       </div>
     </div>

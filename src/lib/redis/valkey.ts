@@ -1,10 +1,21 @@
 import Redis from 'ioredis';
 import { env } from '../env';
 
-export const valkey = new Redis(env.REDIS_URL || 'redis://localhost:6379', {
+const valkeyUrl = env.REDIS_URL || 'redis://localhost:6379';
+const isValkeyTls = valkeyUrl.startsWith('rediss://');
+const valkeyHostname = (() => {
+  try {
+    return new URL(valkeyUrl).hostname;
+  } catch {
+    return undefined;
+  }
+})();
+
+export const valkey = new Redis(valkeyUrl, {
   maxRetriesPerRequest: 1,
   enableOfflineQueue: false,
-  connectTimeout: 500,
+  connectTimeout: 2000,
+  ...(isValkeyTls && valkeyHostname && { tls: { servername: valkeyHostname } }),
 });
 
 valkey.on('error', (err) => {

@@ -1,4 +1,3 @@
-import { requireOrganizationMember, requireProjectOwnership, requireResourceOwnership } from '../../../../lib/authorization';
 import { rateLimitRequest, RATE_LIMITS } from '../../../../lib/rate-limit';
 import { NextResponse } from 'next/server';
 import { env } from '@/lib/env';
@@ -50,7 +49,7 @@ export async function POST(req: Request) {
     let rawPayload;
     try {
       rawPayload = await req.json();
-    } catch (e) {
+    } catch {
       return NextResponse.json({ error: 'Malformed JSON' }, { status: 400 });
     }
 
@@ -59,7 +58,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Bad Request', details: parsed.error.issues }, { status: 400 });
     }
 
-    const { action, organizationId, eventId, data } = parsed.data;
+    const { action, organizationId, eventId } = parsed.data;
 
     // Idempotency / Replay Protection
     const idempotencyKey = `n8n-webhook:${eventId}`;
@@ -68,8 +67,8 @@ export async function POST(req: Request) {
       if (!set) {
         return NextResponse.json({ success: true, message: 'Already processed' });
       }
-    } catch (e) {
-      // Ignore Valkey failure but log it
+    } catch {
+      // Ignore Valkey failure
     }
 
     const supabase = createAdminClient();
@@ -95,7 +94,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true });
     
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

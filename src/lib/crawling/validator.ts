@@ -53,7 +53,7 @@ export async function resolveAndValidateURL(urlString: string): Promise<string> 
   let parsedUrl: URL;
   try {
     parsedUrl = new URL(urlString);
-  } catch (err) {
+  } catch {
     throw new ValidationError('Invalid URL format');
   }
 
@@ -86,7 +86,7 @@ export async function resolveAndValidateURL(urlString: string): Promise<string> 
     try {
       const addresses6 = await resolve6(hostname);
       ips = addresses6;
-    } catch (err: unknown) {
+    } catch {
       // Ignore
     }
   }

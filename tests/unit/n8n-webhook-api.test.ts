@@ -23,7 +23,7 @@ vi.mock('../../src/lib/supabase/admin', () => ({
 }));
 
 const { mockSet } = vi.hoisted(() => ({
-  mockSet: vi.fn(async (...args: unknown[]) => 'OK' as string | null)
+  mockSet: vi.fn(async () => 'OK' as string | null)
 }));
 
 vi.mock('../../src/lib/redis/valkey', () => ({

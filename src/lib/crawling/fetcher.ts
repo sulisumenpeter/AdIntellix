@@ -2,7 +2,7 @@ import http from 'http';
 import https from 'https';
 import net from 'net';
 import { URL } from 'url';
-import { resolveAndValidateURL, ValidationError } from './validator';
+import { resolveAndValidateURL } from './validator';
 import sanitizeHtml from 'sanitize-html';
 
 export interface FetchOptions {

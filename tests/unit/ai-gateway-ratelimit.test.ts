@@ -1,9 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { 
-  AIRateLimitError, 
-  parseAIRetryDelay, 
-  isAIRateLimitError, 
-  AIGateway 
+import { describe, it, expect, vi } from 'vitest';
+import {
+  AIRateLimitError,
+  parseAIRetryDelay,
+  isAIRateLimitError,
+  AIGateway
 } from '../../src/lib/ai/ai-gateway';
 
 describe('AI Gateway Rate Limiting & 429 Sanitization', () => {
@@ -56,7 +56,7 @@ describe('AI Gateway Rate Limiting & 429 Sanitization', () => {
   describe('AIGateway Execution & 429 Fast-Fail', () => {
     it('throws AIRateLimitError identifying Google Gemini when Gemini quota is exhausted', async () => {
       const gateway = new AIGateway();
-      
+
       // Mock Gemini generative model to return 429 quota error
       const mockGetGenerativeModel = vi.fn().mockReturnValue({
         generateContent: vi.fn().mockRejectedValue(new Error(

@@ -1,13 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import { aiGateway } from '../../src/lib/ai/ai-gateway';
-import { PatternDetectorService } from '../../src/lib/intelligence/pattern-detector';
 
 vi.mock('bullmq', () => ({
   Worker: class {
     constructor(queueName: string, processFn: unknown) {
-      (this as {processFn?: unknown}).processFn = processFn;
+      (this as { processFn?: unknown }).processFn = processFn;
     }
-    on() {}
+    on() { }
     close() { return Promise.resolve(); }
   },
   Queue: class {
@@ -15,7 +14,7 @@ vi.mock('bullmq', () => ({
     close = vi.fn().mockResolvedValue(undefined);
   },
   QueueEvents: class {
-    on() {}
+    on() { }
     close() { return Promise.resolve(); }
   }
 }));
@@ -45,11 +44,11 @@ vi.mock('../../src/lib/supabase/admin', () => {
   const chainable = {
     update: mockUpdate,
     eq: mockEq,
-    then: function(resolve: (value: unknown) => void) { resolve({ error: null }); }
+    then: function (resolve: (value: unknown) => void) { resolve({ error: null }); }
   };
   mockUpdate.mockReturnValue(chainable);
   mockEq.mockReturnValue(chainable);
-  
+
   return {
     createAdminClient: () => ({
       from: () => chainable
@@ -100,7 +99,7 @@ describe('Creative Brief Worker Unit Tests', () => {
       }
     });
 
-    const worker = creativeBriefWorker as unknown as { processFn: (job: { id: string, data: typeof jobData }) => Promise<{status: string, data: Record<string, unknown>}> };
+    const worker = creativeBriefWorker as unknown as { processFn: (job: { id: string, data: typeof jobData }) => Promise<{ status: string, data: Record<string, unknown> }> };
     const result = await worker.processFn({ id: '550e8400-e29b-41d4-a716-446655440006', data: jobData });
     expect(result.status).toBe('success');
     expect(aiGateway.generate).toHaveBeenCalled();

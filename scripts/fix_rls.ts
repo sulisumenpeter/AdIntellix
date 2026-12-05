@@ -17,23 +17,7 @@ const adminSupabase = createClient(supabaseUrl, supabaseServiceKey);
 
 async function fixRls() {
     console.log('Fixing RLS...');
-    // We drop the existing policy and create a new one that does not recurse
-    const sql = `
-    DROP POLICY IF EXISTS "Users can view members of their orgs" ON public.organization_members;
-    CREATE POLICY "Users can view members of their orgs" ON public.organization_members FOR SELECT
-    USING (
-      user_id = auth.uid() OR
-      organization_id IN (
-        SELECT om.organization_id FROM public.organization_members om WHERE om.user_id = auth.uid()
-      )
-    );
-    `;
-    
-    // Wait, IN (select ...) still recurses.
-    // The proper way in PostgreSQL to avoid RLS recursion is to cast to a subquery that doesn't trigger RLS, but that's hard.
-    // Instead, let's just make the policy: user_id = auth.uid().
-    // We only need to view our OWN membership for the dashboard to load!
-    
+    // Using user_id = auth.uid() avoids infinite RLS recursion on organization_members.
     const sql2 = `
     DROP POLICY IF EXISTS "Users can view members of their orgs" ON public.organization_members;
     CREATE POLICY "Users can view their own membership" ON public.organization_members FOR SELECT
@@ -41,6 +25,7 @@ async function fixRls() {
     `;
 
     const { error } = await adminSupabase.rpc('exec_sql', { query: sql2 });
+    if (error) console.error('RPC exec_sql error:', error.message);
     
     // Wait, we don't have exec_sql.
     // Let's use the REST API to run SQL? No.

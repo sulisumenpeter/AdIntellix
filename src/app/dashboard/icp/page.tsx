@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 
 export default function ICPManagementPage() {
   const [profiles, setProfiles] = useState<Record<string, unknown>[]>([]);
@@ -9,9 +9,9 @@ export default function ICPManagementPage() {
   const [orgId, setOrgId] = useState<string | null>(null);
   const [projId, setProjId] = useState<string | null>(null);
 
-  const loadData = async () => {
-    let currentOrgId = orgId && orgId !== 'org-1' && orgId !== '00000000-0000-0000-0000-000000000000' ? orgId : null;
-    let currentProjId = projId && projId !== 'proj-1' ? projId : null;
+  const fetchDashboardData = useCallback(async (targetOrgId: string | null, targetProjId: string | null) => {
+    let currentOrgId = targetOrgId && targetOrgId !== 'org-1' && targetOrgId !== '00000000-0000-0000-0000-000000000000' ? targetOrgId : null;
+    let currentProjId = targetProjId && targetProjId !== 'proj-1' ? targetProjId : null;
 
     // Use aggregate Backend API to avoid Supabase auth rate limits
     const res = await fetch(`/api/icp/dashboard${currentOrgId ? `?organizationId=${currentOrgId}` : ''}`, { credentials: 'include' });
@@ -38,7 +38,9 @@ export default function ICPManagementPage() {
     } else {
       console.warn('Failed to fetch dashboard data, keeping existing state', res.status);
     }
-  };
+  }, []);
+
+  const loadData = () => fetchDashboardData(orgId, projId);
 
   useEffect(() => {
     const storedOrgId = typeof window !== 'undefined' ? localStorage.getItem('adintelix_org_id') : null;
@@ -46,9 +48,9 @@ export default function ICPManagementPage() {
     setTimeout(() => {
       if (storedOrgId) setOrgId(storedOrgId);
       if (storedProjId) setProjId(storedProjId);
-      loadData();
+      fetchDashboardData(storedOrgId, storedProjId);
     }, 0);
-  }, []);
+  }, [fetchDashboardData]);
 
   const handleCreateProfile = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

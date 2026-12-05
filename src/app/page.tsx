@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { loginAsTestUser } from './login/actions';
 
 export default function Home() {
   return (
@@ -16,6 +17,16 @@ export default function Home() {
           <Link href="/pricing" className="text-muted-fg hover:text-foreground transition-colors">Pricing</Link>
         </nav>
         <div className="flex items-center gap-4">
+          {process.env.NODE_ENV !== 'production' && (
+            <form action={loginAsTestUser}>
+              <button
+                type="submit"
+                className="px-3.5 py-2 border border-border bg-background text-foreground rounded-md text-sm font-medium hover:bg-surface-hover transition-colors cursor-pointer"
+              >
+                Test Dashboard
+              </button>
+            </form>
+          )}
           <Link href="/login" className="text-sm font-medium text-foreground hover:text-indigo-600 transition-colors">
             Sign In
           </Link>
@@ -34,10 +45,21 @@ export default function Home() {
           <p className="text-lg text-muted-fg mb-10 max-w-2xl mx-auto">
             Uncover competitor ad strategies, score creative briefs, detect ad fatigue, and optimize your campaigns with AI-powered insights.
           </p>
-          <div className="flex justify-center gap-4">
+          <div className="flex flex-wrap justify-center gap-4">
             <Link href="/signup" className="px-6 py-3 bg-indigo-600 text-white rounded-md font-medium hover:bg-indigo-700 transition-colors shadow-sm text-lg">
               Start Free Trial
             </Link>
+            {process.env.NODE_ENV !== 'production' && (
+              <form action={loginAsTestUser}>
+                <button
+                  type="submit"
+                  data-testid="test-dashboard-button"
+                  className="px-6 py-3 bg-slate-900 text-white rounded-md font-medium hover:bg-slate-800 transition-colors shadow-sm text-lg cursor-pointer"
+                >
+                  Test Dashboard (No Sign Up)
+                </button>
+              </form>
+            )}
             <Link href="#features" className="px-6 py-3 bg-surface border border-border rounded-md font-medium hover:bg-surface-hover transition-colors shadow-sm text-lg">
               Explore Features
             </Link>

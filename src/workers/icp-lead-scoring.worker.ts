@@ -1,6 +1,6 @@
 import { logger } from '../lib/observability/logger';
 import { z } from 'zod';
-import { Lead, IcpRule, LeadScore } from '../lib/models/icp';
+import { Lead, IcpRule } from '../lib/models/icp';
 import { createClient } from '@supabase/supabase-js';
 import { env } from '../lib/env';
 
@@ -16,7 +16,7 @@ export async function processLeadScoring(jobId: string, rawData: unknown) {
   if (!parseResult.success) throw new Error('Invalid job payload');
   const data = parseResult.data;
   try {
-    const { leadId, icpProfileId, organizationId, projectId } = data;
+    const { leadId, icpProfileId, organizationId } = data;
     
     // 1. Fetch Lead and Rules
     const { data: profile, error: profileErr } = await supabase
@@ -73,7 +73,7 @@ export async function processLeadScoring(jobId: string, rawData: unknown) {
             try {
               const regex = new RegExp(rule.value, 'i');
               matched = regex.test(String(leadValue));
-            } catch (e) {
+            } catch {
               matched = false;
             }
             break;

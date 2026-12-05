@@ -39,14 +39,14 @@ export const googleAdsWorker = new Worker(
       .select('description')
       .eq('id', projectId)
       .single();
-      
+
     const projectContext = project?.description || 'A business project';
 
     // Decrypt the refresh token
     let plainRefreshToken: string;
     try {
       plainRefreshToken = decrypt(connection.refresh_token);
-    } catch (e) {
+    } catch {
       throw new Error(`Failed to decrypt refresh token for connection ${connectionId}`);
     }
 

@@ -17,6 +17,7 @@ const adminSupabase = createClient(supabaseUrl, supabaseServiceKey);
 
 async function check() {
     const { data: users, error: err1 } = await adminSupabase.auth.admin.listUsers();
+    if (err1) console.error('List users error:', err1.message);
     const user = users.users.find(u => u.email === 'nyibangssmen@gmail.com');
     if (!user) {
         console.log('User not found');

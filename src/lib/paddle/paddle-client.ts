@@ -21,17 +21,17 @@ export class PaddleClient {
    */
   verifySignature(signatureHeader: string, rawBody: string): boolean {
     if (!this.webhookSecret || !signatureHeader) return false;
-    
+
     try {
       const parts = signatureHeader.split(';');
       const tsPart = parts.find(p => p.startsWith('ts='));
       const h1Part = parts.find(p => p.startsWith('h1='));
-      
+
       if (!tsPart || !h1Part) return false;
-      
+
       const ts = tsPart.split('=')[1];
       const signature = h1Part.split('=')[1];
-      
+
       const tsNumber = parseInt(ts, 10);
       if (isNaN(tsNumber)) return false;
       const nowSeconds = Math.round(Date.now() / 1000);
@@ -44,12 +44,12 @@ export class PaddleClient {
       const hmac = crypto.createHmac('sha256', this.webhookSecret);
       hmac.update(signedPayload);
       const expectedSignature = hmac.digest('hex');
-      
+
       const a = Buffer.from(signature);
       const b = Buffer.from(expectedSignature);
-      
+
       return a.length === b.length && crypto.timingSafeEqual(a, b);
-    } catch (e) {
+    } catch {
       return false;
     }
   }
@@ -75,9 +75,9 @@ export class PaddleClient {
     if (existingEvent) {
       if (existingEvent.status === 'processed') {
         logger.info(`Idempotency caught duplicate/processed Paddle event: ${eventId}`);
-        return; 
+        return;
       }
-      
+
       if (existingEvent.status === 'pending') {
         const startedAt = existingEvent.processing_started_at ? new Date(existingEvent.processing_started_at).getTime() : 0;
         if (startedAt > Date.now() - STALE_TIMEOUT_MS) {
@@ -137,7 +137,7 @@ export class PaddleClient {
               current_period_end: (sub as { current_billing_period?: { ends_at: string } }).current_billing_period?.ends_at,
               updated_at: new Date().toISOString()
             }, { onConflict: 'paddle_subscription_id' });
-            
+
           logger.info(`Updated subscription entitlement for org ${organizationId} to ${sub.status}`);
         }
       }
@@ -157,9 +157,9 @@ export class PaddleClient {
    */
   async createTransaction(organizationId: string, priceId: string, returnUrl: string) {
     if (!this.apiKey) throw new Error('PADDLE_API_KEY is not configured');
-    
-    const baseUrl = this.environment === 'sandbox' 
-      ? 'https://sandbox-api.paddle.com' 
+
+    const baseUrl = this.environment === 'sandbox'
+      ? 'https://sandbox-api.paddle.com'
       : 'https://api.paddle.com';
 
     const response = await fetch(`${baseUrl}/transactions`, {

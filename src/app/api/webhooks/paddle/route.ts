@@ -1,7 +1,6 @@
 import { rateLimitRequest, RATE_LIMITS } from '../../../../lib/rate-limit';
 import { NextResponse } from 'next/server';
 import { paddle } from '@/lib/paddle/paddle-client';
-import { logger } from '@/lib/observability/logger';
 import { z } from 'zod';
 import { valkey } from '@/lib/redis/valkey';
 
@@ -29,7 +28,7 @@ export async function POST(req: Request) {
     }
 
     const rawBody = await req.text();
-    
+
     // Verify webhook authenticity
     if (!paddle.verifySignature(signature, rawBody)) {
       return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
@@ -38,7 +37,7 @@ export async function POST(req: Request) {
     let rawPayload;
     try {
       rawPayload = JSON.parse(rawBody);
-    } catch (e) {
+    } catch {
       return NextResponse.json({ error: 'Malformed JSON' }, { status: 400 });
     }
 
@@ -58,7 +57,7 @@ export async function POST(req: Request) {
       if (!set) {
         return NextResponse.json({ received: true, message: 'Already processed' });
       }
-    } catch (e) {
+    } catch {
       // Ignore Valkey failure, paddle.processEvent has DB-level idempotency
     }
 
@@ -66,7 +65,7 @@ export async function POST(req: Request) {
     await paddle.processEvent(eventId, eventType, payload);
 
     return NextResponse.json({ received: true });
-  } catch (error: unknown) {
+  } catch {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

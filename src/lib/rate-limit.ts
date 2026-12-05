@@ -1,6 +1,5 @@
 import { NextRequest } from 'next/server';
 import { checkRateLimit } from './redis/valkey';
-import { createClient } from './supabase/server';
 
 export interface RateLimitConfig {
   limit: number;
@@ -20,7 +19,7 @@ export async function rateLimitRequest(
 ): Promise<{ success: boolean; headers: Headers }> {
   // Try to extract IP address
   const ip = req.headers.get('x-forwarded-for') || 'unknown-ip';
-  
+
   // Try to extract User ID if authenticated
   const userId = req.headers.get('x-user-id') || 'unauthenticated';
 

@@ -1,4 +1,4 @@
-import { upsertAdvertisement, recordObservation, Advertisement } from '../models/advertisement';
+import { upsertAdvertisement, recordObservation } from '../models/advertisement';
 import { logDataProvenance } from '../provenance/tracker';
 import { logger } from '../observability/logger';
 

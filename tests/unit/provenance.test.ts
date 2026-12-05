@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { logDataProvenance, logHistoricalObservation } from '../../src/lib/provenance/tracker';
 import { createAdminClient } from '../../src/lib/supabase/admin';
-import { Queue } from 'bullmq';
 
 vi.mock('../../src/lib/queue/client', () => ({
   redisConnection: {
@@ -24,7 +23,7 @@ vi.mock('bullmq', () => {
       add = vi.fn().mockResolvedValue({ id: '123' });
       close = vi.fn().mockResolvedValue(undefined);
     },
-    Worker: class WorkerMock {}
+    Worker: class WorkerMock { }
   };
 });
 
@@ -43,7 +42,7 @@ describe('Data Provenance & Historical Observations', () => {
         resolve({ error: null });
       }
     };
-    
+
     mockSupabase = {
       from: vi.fn().mockReturnValue(chainable),
       // we also need to attach the spies to the root so the assertions work!
@@ -95,7 +94,7 @@ describe('Data Provenance & Historical Observations', () => {
       }),
       { onConflict: 'advertisement_id,observation_date' }
     );
-    
+
     // Checks creative change
     expect(mockSupabase.update).toHaveBeenCalledWith({ creative_hash: 'new-hash' });
   });

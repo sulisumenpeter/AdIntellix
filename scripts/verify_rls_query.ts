@@ -7,12 +7,10 @@ const envLocalPath = path.resolve(process.cwd(), '.env.local');
 const envContent = fs.readFileSync(envLocalPath, 'utf8');
 
 let supabaseUrl = '';
-let supabaseAnonKey = '';
 let supabaseServiceKey = '';
 
 envContent.split('\n').forEach(line => {
     if (line.startsWith('NEXT_PUBLIC_SUPABASE_URL=')) supabaseUrl = line.split('=')[1].trim();
-    if (line.startsWith('NEXT_PUBLIC_SUPABASE_ANON_KEY=')) supabaseAnonKey = line.split('=')[1].trim();
     if (line.startsWith('SUPABASE_SERVICE_ROLE_KEY=')) supabaseServiceKey = line.split('=')[1].trim();
 });
 

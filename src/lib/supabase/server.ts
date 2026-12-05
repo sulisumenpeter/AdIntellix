@@ -33,7 +33,7 @@ export async function createClient() {
             cookiesToSet.forEach(({ name, value, options }) => {
               cookieStore.set(name, value, options);
             })
-          } catch (error) {}
+          } catch { }
         },
       },
     }
@@ -42,7 +42,7 @@ export async function createClient() {
 
 export function createApiClient(req: NextRequest) {
   const token = req.headers.get('x-user-token');
-  
+
   return createSupabaseClient(
     env.NEXT_PUBLIC_SUPABASE_URL!,
     env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,

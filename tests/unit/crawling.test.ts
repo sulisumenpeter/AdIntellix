@@ -1,10 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { isPrivateIP, resolveAndValidateURL, ValidationError } from '../../src/lib/crawling/validator';
-import { safeFetch, FetchError, createPinnedLookup, CrawlerRateLimitError } from '../../src/lib/crawling/fetcher';
-import { crawlWorker } from '../../src/lib/queue/crawl-worker';
+import { safeFetch, createPinnedLookup, CrawlerRateLimitError } from '../../src/lib/crawling/fetcher';
 import dns from 'dns';
-import https from 'https';
-import http from 'http';
 import { EventEmitter } from 'events';
 
 // Mock DNS
@@ -78,7 +75,7 @@ describe('Secure Crawling Architecture', () => {
   });
 
   describe('Resource Limits & Safe Fetching', () => {
-    
+
     it('enforces redirect limit', async () => {
       // Mock DNS
       // @ts-expect-error Mocking module
@@ -89,7 +86,7 @@ describe('Secure Crawling Architecture', () => {
         const res = new EventEmitter() as EventEmitter & { statusCode?: number; headers?: Record<string, string> };
         res.statusCode = 301;
         res.headers = { location: 'https://example.com/redirect' };
-        
+
         const req = new EventEmitter() as EventEmitter & { end: () => void; destroy: () => void };
         req.end = vi.fn(() => cb(res));
         req.destroy = vi.fn();
@@ -114,7 +111,7 @@ describe('Secure Crawling Architecture', () => {
 
       await expect(safeFetch('https://example.com')).rejects.toThrow('Unsupported Content-Type');
     });
-    
+
     it('rejects large response bodies', async () => {
       // @ts-expect-error Mocking module
       (dns.resolve4).mockImplementation((hostname: string, cb: (err: Error | null, addresses: string[]) => void) => cb(null, ['93.184.216.34']));
@@ -133,7 +130,7 @@ describe('Secure Crawling Architecture', () => {
 
       await expect(safeFetch('https://example.com', { maxResponseSize: 5000000 })).rejects.toThrow('Response size exceeded limit');
     });
-    
+
     it('sanitizes successful HTML responses', async () => {
       // @ts-expect-error Mocking module
       (dns.resolve4).mockImplementation((hostname: string, cb: (err: Error | null, addresses: string[]) => void) => cb(null, ['93.184.216.34']));
@@ -186,7 +183,7 @@ describe('Secure Crawling Architecture', () => {
     it('correctly determines IPv6 family via net.isIP rather than hostname', () => {
       const ipv6Address = '2607:f8b0:4005:805::200e';
       const lookup = createPinnedLookup(ipv6Address);
-      
+
       const allCallback = vi.fn();
       // Hostname does not contain colons, but IP is IPv6
       lookup('ipv6.example.com', { all: true }, allCallback);

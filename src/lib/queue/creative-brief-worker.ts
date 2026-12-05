@@ -2,7 +2,7 @@ import { Worker, Job } from 'bullmq';
 import { z } from 'zod';
 import { redisConnection, QUEUE_NAMES } from './client';
 import { logger } from '../observability/logger';
-import { scoreCreativeBrief, CreativeBriefInput } from '../intelligence/creative-brief-scorer';
+import { scoreCreativeBrief } from '../intelligence/creative-brief-scorer';
 
 export const CreativeBriefJobSchema = z.object({
   briefId: z.string().uuid(),
@@ -23,7 +23,7 @@ export const creativeBriefWorker = new Worker(QUEUE_NAMES.CREATIVE_BRIEF_SCORING
     logger.error('Creative brief scoring failed', { error: error instanceof Error ? error.message : String(error) });
     throw error;
   }
-}, { 
+}, {
   connection: redisConnection,
   concurrency: 5
 });

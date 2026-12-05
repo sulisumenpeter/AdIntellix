@@ -2,10 +2,10 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { RotateCw, CheckCircle2 } from 'lucide-react';
+import { RotateCw } from 'lucide-react';
 
 export default function CompetitorAdsPage() {
-  const [projects, setProjects] = useState<{id: string, name: string, organization_id?: string}[]>([]);
+  const [projects, setProjects] = useState<{ id: string, name: string, organization_id?: string }[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [orgId, setOrgId] = useState<string>('');
   type Ad = {
@@ -153,9 +153,9 @@ export default function CompetitorAdsPage() {
 
       if (res.ok) {
         const successText = 'Import started successfully. Ads are being fetched and will appear below automatically.';
-        setStatusMessage({ 
-          type: 'success', 
-          text: 'Import started successfully! Scraping ads from Facebook Ads Library — new ads will appear below automatically without refreshing.' 
+        setStatusMessage({
+          type: 'success',
+          text: 'Import started successfully! Scraping ads from Facebook Ads Library — new ads will appear below automatically without refreshing.'
         });
         alert(successText);
         setUrl('');
@@ -193,11 +193,11 @@ export default function CompetitorAdsPage() {
           </div>
           <h4 className="text-lg font-semibold text-foreground">Import Ads from Facebook Ads Library</h4>
         </div>
-        
+
         <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-center">
           <div className="w-full lg:w-48">
             <label className="block text-xs font-medium text-muted-fg mb-1">Target Project</label>
-            <select 
+            <select
               value={selectedProjectId}
               onChange={(e) => {
                 const newId = e.target.value;
@@ -218,9 +218,9 @@ export default function CompetitorAdsPage() {
           </div>
           <div className="flex-1 w-full">
             <label className="block text-xs font-medium text-muted-fg mb-1">Facebook Ads Library Result URL</label>
-            <input 
-              type="url" 
-              placeholder="https://www.facebook.com/ads/library/?active_status=all&ad_type=all&country=ALL..." 
+            <input
+              type="url"
+              placeholder="https://www.facebook.com/ads/library/?active_status=all&ad_type=all&country=ALL..."
               className="w-full bg-background border border-border text-foreground rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
@@ -229,8 +229,8 @@ export default function CompetitorAdsPage() {
           </div>
           <div className="w-full lg:w-24">
             <label className="block text-xs font-medium text-muted-fg mb-1">Max Results</label>
-            <input 
-              type="number" 
+            <input
+              type="number"
               min="1"
               max="100"
               className="w-full bg-background border border-border text-foreground rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
@@ -240,7 +240,7 @@ export default function CompetitorAdsPage() {
             />
           </div>
           <div className="w-full lg:w-auto lg:self-end">
-            <button 
+            <button
               onClick={handleImport}
               disabled={loading || !url || !selectedProjectId}
               className="w-full bg-indigo-600 text-white px-5 py-2 rounded-lg disabled:opacity-50 font-medium hover:bg-indigo-700 transition-colors shadow-sm flex justify-center items-center gap-2 cursor-pointer"
@@ -258,7 +258,7 @@ export default function CompetitorAdsPage() {
           </span>
           <div className="flex items-center gap-2">
             <span className="font-medium text-foreground">Sample URLs:</span>
-            <button 
+            <button
               type="button"
               onClick={() => setUrl('https://www.facebook.com/ads/library/?active_status=all&ad_type=all&country=ALL&q=Nike')}
               className="text-indigo-600 hover:text-indigo-500 font-medium underline cursor-pointer"
@@ -266,7 +266,7 @@ export default function CompetitorAdsPage() {
               Nike
             </button>
             <span>•</span>
-            <button 
+            <button
               type="button"
               onClick={() => setUrl('https://www.facebook.com/ads/library/?active_status=all&ad_type=all&country=ALL&q=Shopify')}
               className="text-indigo-600 hover:text-indigo-500 font-medium underline cursor-pointer"
@@ -277,18 +277,17 @@ export default function CompetitorAdsPage() {
         </div>
 
         {statusMessage && (
-          <div className={`p-4 rounded-lg text-sm border mt-3 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-            statusMessage.type === 'success' 
-              ? 'bg-green-500/10 border-green-500/20 text-green-700 dark:text-green-300' 
-              : 'bg-red-500/10 border-red-500/20 text-red-700 dark:text-red-300'
-          }`}>
+          <div className={`p-4 rounded-lg text-sm border mt-3 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${statusMessage.type === 'success'
+            ? 'bg-green-500/10 border-green-500/20 text-green-700 dark:text-green-300'
+            : 'bg-red-500/10 border-red-500/20 text-red-700 dark:text-red-300'
+            }`}>
             <div className="flex items-center gap-2 font-medium">
               <span>{statusMessage.type === 'success' ? '✓' : '✕'}</span>
               <span>{statusMessage.text}</span>
             </div>
             {statusMessage.text.includes('sign in') && (
-              <Link 
-                href="/login" 
+              <Link
+                href="/login"
                 className="shrink-0 inline-flex items-center justify-center bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm transition-colors"
               >
                 Sign in again
@@ -313,7 +312,7 @@ export default function CompetitorAdsPage() {
               </span>
             )}
           </div>
-          <button 
+          <button
             type="button"
             onClick={() => fetchAds(true)}
             disabled={isRefreshing}
@@ -343,8 +342,8 @@ export default function CompetitorAdsPage() {
                       <svg className="w-12 h-12 text-muted-fg mb-4 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
                       <p className="text-foreground font-medium mb-1">No ads found</p>
                       <p className="text-sm text-muted-fg max-w-sm text-center">
-                        {isPolling 
-                          ? 'Fetching competitor ads from Facebook Ads Library... They will appear here automatically.' 
+                        {isPolling
+                          ? 'Fetching competitor ads from Facebook Ads Library... They will appear here automatically.'
                           : 'There are no tracked competitor ads in this project yet. Start an import job above to collect intelligence.'}
                       </p>
                     </div>
@@ -360,10 +359,10 @@ export default function CompetitorAdsPage() {
                       <div className="min-w-0">
                         <span className="text-sm font-medium text-foreground block truncate">{ad.advertiser_name}</span>
                         {ad.source_url && (
-                          <a 
-                            href={ad.source_url} 
-                            target="_blank" 
-                            rel="noopener noreferrer" 
+                          <a
+                            href={ad.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
                             className="text-[11px] text-indigo-600 hover:text-indigo-500 hover:underline block"
                           >
                             View on FB Library ↗
@@ -377,10 +376,10 @@ export default function CompetitorAdsPage() {
                       {ad.media_urls && ad.media_urls.length > 0 && (
                         <div className="w-14 h-14 rounded-lg overflow-hidden shrink-0 border border-border bg-background">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img 
-                            src={ad.media_urls[0]} 
-                            alt={ad.advertiser_name} 
-                            className="w-full h-full object-cover" 
+                          <img
+                            src={ad.media_urls[0]}
+                            alt={ad.advertiser_name}
+                            className="w-full h-full object-cover"
                           />
                         </div>
                       )}

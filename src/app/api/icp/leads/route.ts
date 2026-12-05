@@ -1,8 +1,7 @@
-import { requireOrganizationMember, requireProjectOwnership, requireResourceOwnership } from '../../../../lib/authorization';
 import { NextRequest, NextResponse } from 'next/server';
-import { env } from '../../../../lib/env';
 import { z } from 'zod';
 import { createQueue, QUEUE_NAMES } from '../../../../lib/queue/client';
+import { requireProjectOwnership } from '../../../../lib/authorization';
 
 const leadImportQueue = createQueue(QUEUE_NAMES.ICP_LEAD_IMPORT);
 
@@ -46,7 +45,7 @@ export async function GET(req: NextRequest) {
     if (error) throw new Error(error.message);
 
     return NextResponse.json({ data });
-  } catch (err: unknown) {
+  } catch {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
@@ -71,7 +70,7 @@ export async function POST(req: NextRequest) {
     let body;
     try {
       body = await req.json();
-    } catch (err) {
+    } catch {
       return NextResponse.json({ error: 'Malformed JSON' }, { status: 400 });
     }
 
@@ -193,7 +192,7 @@ export async function POST(req: NextRequest) {
       errors: errors.length > 0 ? errors : undefined
     });
     
-  } catch (err: unknown) {
+  } catch {
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

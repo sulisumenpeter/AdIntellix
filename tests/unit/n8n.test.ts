@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { N8nClient } from '../../src/lib/n8n/n8n-client';
 import { logger } from '../../src/lib/observability/logger';
-import { env } from '../../src/lib/env';
 
 vi.mock('../../src/lib/observability/logger', () => ({
   logger: {
@@ -67,10 +66,10 @@ describe('N8nClient Integration Layer', () => {
   it('should swallow fetch errors and log a warning if n8n sleeps or fails', async () => {
     global.fetch = vi.fn().mockRejectedValue(new Error('Network error'));
     await n8n.sendNotification('org-123', 'user-123', 'Test message');
-    
+
     // Wait a tick for the unhandled promise catch in fire-and-forget
     await new Promise(resolve => setTimeout(resolve, 0));
-    
+
     expect(logger.warn).toHaveBeenCalledWith('n8n webhook notification-webhook transmission failed (may be sleeping)', { error: 'Network error' });
   });
 });

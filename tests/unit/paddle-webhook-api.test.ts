@@ -9,7 +9,7 @@ vi.mock('../../src/lib/rate-limit', () => ({
 }));
 
 const { mockSet } = vi.hoisted(() => ({
-  mockSet: vi.fn(async (...args: unknown[]) => 'OK' as string | null)
+  mockSet: vi.fn(async () => 'OK' as string | null)
 }));
 
 vi.mock('../../src/lib/redis/valkey', () => ({
@@ -18,7 +18,7 @@ vi.mock('../../src/lib/redis/valkey', () => ({
   }
 }));
 
-const { mockSupabaseFrom, mockSelect, mockInsert, mockUpdate, mockUpsert, mockEq, mockSingle, mockIs } = vi.hoisted(() => {
+const { mockSupabaseFrom, mockSelect, mockInsert, mockUpdate, mockUpsert, mockSingle } = vi.hoisted(() => {
   const mockSingle = vi.fn();
   const mockInsert = vi.fn();
   const mockUpsert = vi.fn();
@@ -31,15 +31,15 @@ const { mockSupabaseFrom, mockSelect, mockInsert, mockUpdate, mockUpsert, mockEq
     single: mockSingle,
     maybeSingle: mockSingle
   };
-  
+
   // Make methods return the chainable object itself
   chainable.eq.mockReturnValue(chainable);
   chainable.is.mockReturnValue(chainable);
   chainable.select.mockReturnValue(chainable);
 
   const mockUpdate = vi.fn(() => chainable);
-  
-  const mockSupabaseFrom = vi.fn((table: string) => {
+
+  const mockSupabaseFrom = vi.fn(() => {
     return {
       select: vi.fn(() => chainable),
       insert: mockInsert,
@@ -47,8 +47,8 @@ const { mockSupabaseFrom, mockSelect, mockInsert, mockUpdate, mockUpsert, mockEq
       upsert: mockUpsert
     };
   });
-  
-  return { mockSupabaseFrom, mockSelect: chainable.select, mockInsert, mockUpdate, mockUpsert, mockEq: chainable.eq, mockSingle, mockIs: chainable.is };
+
+  return { mockSupabaseFrom, mockSelect: chainable.select, mockInsert, mockUpdate, mockUpsert, mockSingle };
 });
 
 vi.mock('../../src/lib/supabase/admin', () => ({
@@ -72,7 +72,7 @@ describe('Paddle Webhook API POST with Idempotency', () => {
     env.PADDLE_WEBHOOK_SECRET = 'paddle-secret';
     mockSet.mockReset();
     mockSet.mockImplementation(async () => 'OK');
-    
+
     // Mock the verifySignature to use the latest secret and avoid module-load binding issues
     vi.spyOn(paddle, 'verifySignature').mockImplementation((sig: string, body: string) => {
       if (!env.PADDLE_WEBHOOK_SECRET || !sig) return false;
@@ -81,15 +81,15 @@ describe('Paddle Webhook API POST with Idempotency', () => {
         const tsPart = parts.find((p: string) => p.startsWith('ts='));
         const h1Part = parts.find((p: string) => p.startsWith('h1='));
         if (!tsPart || !h1Part) return false;
-        
+
         const ts = tsPart.split('=')[1];
         const signature = h1Part.split('=')[1];
-        
+
         const signedPayload = `${ts}:${body}`;
         const hmac = crypto.createHmac('sha256', env.PADDLE_WEBHOOK_SECRET);
         hmac.update(signedPayload);
         const expectedSignature = hmac.digest('hex');
-        
+
         const a = Buffer.from(signature);
         const b = Buffer.from(expectedSignature);
         return a.length === b.length && crypto.timingSafeEqual(a, b);
@@ -117,7 +117,7 @@ describe('Paddle Webhook API POST with Idempotency', () => {
     if (signature !== null) {
       finalHeaders['paddle-signature'] = signature;
     }
-    
+
     return new Request('http://localhost/api/webhooks/paddle', {
       method: 'POST',
       headers: finalHeaders,
@@ -199,7 +199,7 @@ describe('Paddle Webhook API POST with Idempotency', () => {
     const res = await POST(req);
     expect(res.status).toBe(200);
     // It should have updated to pending, then processed
-    expect(mockUpdate).toHaveBeenCalledTimes(2); 
+    expect(mockUpdate).toHaveBeenCalledTimes(2);
     expect(mockUpsert).toHaveBeenCalled();
   });
 
@@ -220,7 +220,7 @@ describe('Paddle Webhook API POST with Idempotency', () => {
 
     const req = createReq({ event_id: 'evt_8', event_type: 'subscription.created', data: { custom_data: { organization_id: '550e8400-e29b-41d4-a716-446655440000' } } });
     const res = await POST(req);
-    
+
     expect(res.status).toBe(200);
     // Update called to claim lock, then processed
     expect(mockUpdate).toHaveBeenCalledTimes(2);
@@ -231,11 +231,11 @@ describe('Paddle Webhook API POST with Idempotency', () => {
     const staleTime = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     mockSingle.mockResolvedValueOnce({ data: { status: 'pending', processing_started_at: staleTime } });
     // Simulate another worker claimed it just before us
-    mockSelect.mockResolvedValueOnce({ data: [] }); 
+    mockSelect.mockResolvedValueOnce({ data: [] });
 
     const req = createReq({ event_id: 'evt_9', event_type: 'subscription.created', data: { custom_data: { organization_id: '550e8400-e29b-41d4-a716-446655440000' } } });
     const res = await POST(req);
-    
+
     expect(res.status).toBe(200);
     // Shouldn't do business logic
     expect(mockUpsert).not.toHaveBeenCalled();

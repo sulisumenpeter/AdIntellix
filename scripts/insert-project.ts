@@ -18,9 +18,13 @@ const adminSupabase = createClient(supabaseUrl, supabaseServiceKey);
 async function check() {
     const orgId = '75ef8c3d-6826-417c-afd8-f8d9ae8f7375';
     const { data: projs, error: err } = await adminSupabase.from('projects').select('*').eq('organization_id', orgId);
+    if (err) {
+        console.error('Fetch projects error:', err);
+        return;
+    }
     if (!projs || projs.length === 0) {
         console.log('Inserting project...');
-        const { data, error } = await adminSupabase.from('projects').insert({
+        const { error } = await adminSupabase.from('projects').insert({
             name: 'Default Test Project',
             organization_id: orgId
         });
