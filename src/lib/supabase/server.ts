@@ -3,13 +3,12 @@ import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { cookies, headers } from 'next/headers'
 import { NextRequest } from 'next/server'
 import { env } from '../env'
+import { createNormalizedAuthFetch } from './client'
 
 export async function createClient() {
   const cookieStore = await cookies()
   const headersList = await headers();
   const token = headersList.get('x-user-token');
-  const userAgent = headersList.get('user-agent') || '';
-  const isPlaywright = userAgent.includes('Playwright');
 
   return createServerClient(
     env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -23,7 +22,7 @@ export async function createClient() {
 
       global: {
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        fetch: fetch,
+        fetch: createNormalizedAuthFetch(),
       },
       cookies: {
         getAll() {
@@ -57,7 +56,7 @@ export function createApiClient(req: NextRequest) {
         headers: token ? {
           Authorization: `Bearer ${token}`
         } : undefined,
-        fetch: fetch,
+        fetch: createNormalizedAuthFetch(),
       }
     }
   );

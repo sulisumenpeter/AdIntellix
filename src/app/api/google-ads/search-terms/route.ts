@@ -49,12 +49,13 @@ export async function POST(req: Request) {
     }
 
     // Enqueue job with optional job ID for idempotency
+    const safeJobId = idempotencyKey ? idempotencyKey.replace(/:/g, '-') : undefined;
     const queue = createQueue(QUEUE_NAMES.GOOGLE_ADS_IMPORT);
     await queue.add('import-search-terms', {
       organizationId,
       projectId,
       connectionId
-    }, idempotencyKey ? { jobId: idempotencyKey } : undefined);
+    }, safeJobId ? { jobId: safeJobId } : undefined);
     
     await queue.close();
 

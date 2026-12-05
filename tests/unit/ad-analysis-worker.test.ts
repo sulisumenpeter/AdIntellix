@@ -1,4 +1,23 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+vi.mock('bullmq', () => ({
+  Worker: class {
+    constructor(queueName: string, processFn: unknown) {
+      (this as { processFn?: unknown }).processFn = processFn;
+    }
+    on() {}
+    close() { return Promise.resolve(); }
+  },
+  Queue: class {
+    add = vi.fn().mockResolvedValue({});
+    close = vi.fn().mockResolvedValue(undefined);
+  },
+  QueueEvents: class {
+    on() {}
+    close = vi.fn().mockResolvedValue(undefined);
+  }
+}));
+
 import { adAnalysisWorker } from '../../src/lib/queue/ad-analysis-worker';
 import { analyzeAdvertisement } from '../../src/lib/intelligence/ad-analyzer';
 

@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { verifySupabaseToken } from '@/lib/supabase/token-verifier'
+import { createNormalizedAuthFetch } from '@/lib/supabase/client'
 
 function extractTokenFromSession(session: unknown): string | null {
   if (!session) return null;
@@ -39,9 +40,8 @@ export async function middleware(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
+      global: {
+        fetch: createNormalizedAuthFetch(),
       },
       cookies: {
         getAll() {

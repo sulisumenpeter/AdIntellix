@@ -53,7 +53,7 @@ export default function ReportsPage() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Reports & Exports</h1>
-          <p className="text-muted-fg mt-1 text-sm">Generate and manage data exports for your organization.</p>
+          <p className="text-muted-fg mt-1 text-sm">Generate and export ICP (Ideal Customer Profile) lead-scoring reports and qualification data in CSV and PDF formats.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => loadData()} className="bg-background text-foreground border border-border px-4 py-2 rounded-lg hover:bg-surface-hover transition-colors font-medium shadow-sm flex items-center gap-2">
@@ -78,7 +78,7 @@ export default function ReportsPage() {
               <svg className="w-6 h-6 text-muted-fg opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" /></svg>
             </div>
             <p className="text-foreground font-medium mb-1">No reports generated yet</p>
-            <p className="text-sm text-muted-fg max-w-md text-center">Use the export buttons above to generate a new CSV or PDF report of your organization&apos;s data.</p>
+            <p className="text-sm text-muted-fg max-w-md text-center">Use the export buttons above to generate a new CSV or PDF report of your organization&apos;s ICP lead-scoring data.</p>
           </div>
         ) : reports.map((r: Record<string, unknown>) => {
           const data = r.data as Record<string, unknown> | null;

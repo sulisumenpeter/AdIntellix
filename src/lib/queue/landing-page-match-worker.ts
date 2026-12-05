@@ -6,7 +6,9 @@ import { processLandingPageMatch, LandingPageMatchInput } from '../intelligence/
 
 export const LandingPageMatchJobSchema = z.object({
   organizationId: z.string().uuid(),
-  advertisementId: z.string().uuid()
+  projectId: z.string().uuid(),
+  advertisementId: z.string().uuid(),
+  destinationUrl: z.string().url()
 });
 
 export const landingPageMatchWorker = new Worker(QUEUE_NAMES.LANDING_PAGE_MATCH, async (job: Job) => {

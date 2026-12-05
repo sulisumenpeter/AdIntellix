@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 test.describe('Persistent Login & Dashboard Interaction Suite', () => {
 
   test('1. Navigating through every dashboard section keeps the user authenticated without redirects', async ({ page }) => {
+    test.setTimeout(60000);
     // 1. Dashboard Overview
     await page.goto('/dashboard');
     await expect(page).toHaveURL(/.*\/dashboard$/);

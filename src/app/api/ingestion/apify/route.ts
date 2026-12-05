@@ -132,13 +132,14 @@ export async function POST(request: Request) {
       resultsLimit
     };
 
-    let jobId = idempotencyKey || `job-${Date.now()}`;
+    const safeJobId = idempotencyKey ? idempotencyKey.replace(/:/g, '-') : undefined;
+    let jobId = safeJobId || `job-${Date.now()}`;
 
     // Attempt BullMQ queueing
     try {
       const queue = createQueue(QUEUE_NAMES.APIFY_INGESTION);
       const job = await queue.add('ingest-facebook-ads', jobData, {
-        jobId: idempotencyKey,
+        jobId: safeJobId,
         attempts: 3,
         backoff: { type: 'exponential', delay: 5000 }
       });

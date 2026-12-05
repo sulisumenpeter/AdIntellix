@@ -24,6 +24,29 @@ let cachedJwksKeys: JwkKey[] | null = null;
 let lastJwksFetch = 0;
 const JWKS_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
+let serverClockOffsetSeconds = 0;
+let hasMeasuredClockOffset = false;
+
+export async function getServerTimeSeconds(): Promise<number> {
+  const now = Date.now();
+  if (!hasMeasuredClockOffset) {
+    try {
+      const res = await fetch(`${env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/health`, {
+        signal: AbortSignal.timeout(3000)
+      });
+      const dateHeader = res.headers.get('date');
+      if (dateHeader) {
+        const serverTime = new Date(dateHeader).getTime();
+        if (!isNaN(serverTime)) {
+          serverClockOffsetSeconds = Math.round((now - serverTime) / 1000);
+          hasMeasuredClockOffset = true;
+        }
+      }
+    } catch {}
+  }
+  return Math.round(now / 1000) - serverClockOffsetSeconds;
+}
+
 async function getJwksKeys(forceRefresh = false): Promise<JwkKey[] | null> {
   const now = Date.now();
   if (!forceRefresh && cachedJwksKeys && (now - lastJwksFetch) < JWKS_TTL_MS) {
@@ -36,6 +59,14 @@ async function getJwksKeys(forceRefresh = false): Promise<JwkKey[] | null> {
       signal: AbortSignal.timeout(5000)
     });
     if (res.ok) {
+      const dateHeader = res.headers.get('date');
+      if (dateHeader) {
+        const serverTime = new Date(dateHeader).getTime();
+        if (!isNaN(serverTime)) {
+          serverClockOffsetSeconds = Math.round((now - serverTime) / 1000);
+          hasMeasuredClockOffset = true;
+        }
+      }
       const data = await res.json();
       if (Array.isArray(data.keys) && data.keys.length > 0) {
         cachedJwksKeys = data.keys;
@@ -86,12 +117,12 @@ export async function verifySupabaseToken(token: string): Promise<{ userId: stri
     return null;
   }
 
-  const nowSeconds = Math.round(Date.now() / 1000);
+  const nowServerSeconds = await getServerTimeSeconds();
 
   // 1. Check if already verified and still valid in memory cache
   const cached = verifiedTokens.get(trimmed);
   if (cached) {
-    if (cached.exp > nowSeconds) {
+    if (cached.exp > nowServerSeconds) {
       return { userId: cached.userId, token: trimmed };
     }
     verifiedTokens.delete(trimmed);
@@ -112,7 +143,7 @@ export async function verifySupabaseToken(token: string): Promise<{ userId: stri
   }
 
   // Expiration is mandatory and must not be expired
-  if (typeof payload.exp !== 'number' || payload.exp <= nowSeconds) {
+  if (typeof payload.exp !== 'number' || payload.exp <= nowServerSeconds) {
     return null;
   }
 
@@ -175,12 +206,12 @@ export async function verifySupabaseToken(token: string): Promise<{ userId: stri
           }
 
           // Valid signature: cache for token expiration (up to 15 minutes)
-          const tokenExp = typeof payload.exp === 'number' ? payload.exp : (nowSeconds + 900);
-          const cacheTtlSeconds = Math.max(0, Math.min(900, tokenExp - nowSeconds));
+          const tokenExp = typeof payload.exp === 'number' ? payload.exp : (nowServerSeconds + 900);
+          const cacheTtlSeconds = Math.max(0, Math.min(900, tokenExp - nowServerSeconds));
           if (cacheTtlSeconds > 0) {
             verifiedTokens.set(trimmed, {
               userId: payload.sub,
-              exp: nowSeconds + cacheTtlSeconds
+              exp: nowServerSeconds + cacheTtlSeconds
             });
           }
 
@@ -200,12 +231,12 @@ export async function verifySupabaseToken(token: string): Promise<{ userId: stri
       return null;
     }
 
-    const tokenExp = typeof payload.exp === 'number' ? payload.exp : (nowSeconds + 900);
-    const cacheTtlSeconds = Math.max(0, Math.min(900, tokenExp - nowSeconds));
+    const tokenExp = typeof payload.exp === 'number' ? payload.exp : (nowServerSeconds + 900);
+    const cacheTtlSeconds = Math.max(0, Math.min(900, tokenExp - nowServerSeconds));
     if (cacheTtlSeconds > 0) {
       verifiedTokens.set(trimmed, {
         userId: user.id,
-        exp: nowSeconds + cacheTtlSeconds
+        exp: nowServerSeconds + cacheTtlSeconds
       });
     }
 

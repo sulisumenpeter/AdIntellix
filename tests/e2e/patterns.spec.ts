@@ -4,7 +4,7 @@ test.describe('Patterns', () => {
 test('can navigate to Ad Patterns and view pattern data', async ({ page }) => {
     // Navigate to Ad Patterns
     await page.goto('/dashboard');
-    await page.getByRole('link', { name: 'Ad Patterns' }).click();
+    await page.getByRole('link', { name: 'Ad Patterns', exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard\/patterns/);
 
     // Verify the page title

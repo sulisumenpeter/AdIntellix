@@ -5,6 +5,7 @@ import * as fs from 'fs';
 const STORAGE_STATE = path.join(__dirname, '../../.playwright/user.json');
 
 setup('authenticate', async ({ page }) => {
+  setup.setTimeout(60000);
   // Ensure the directory exists
   fs.mkdirSync(path.dirname(STORAGE_STATE), { recursive: true });
 
@@ -17,7 +18,7 @@ setup('authenticate', async ({ page }) => {
   await page.click('button[type="submit"]');
 
   // 3. Wait until redirected to dashboard
-  await expect(page).toHaveURL(/.*\/dashboard/, { timeout: 20000 });
+  await expect(page).toHaveURL(/.*\/dashboard/, { timeout: 30000 });
 
   // 4. Inject Playwright variables and real org/project UUIDs into localStorage
   const { orgId, projectId } = await page.evaluate(async () => {

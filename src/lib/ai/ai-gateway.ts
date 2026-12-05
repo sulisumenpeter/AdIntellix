@@ -8,6 +8,42 @@ import { logger } from '../observability/logger';
 
 export type AIProvider = 'gemini' | 'claude';
 
+export class AIRateLimitError extends Error {
+  public readonly provider: AIProvider;
+  public readonly retryAfter?: number;
+
+  constructor(provider: AIProvider, retryAfter?: number, message?: string) {
+    const providerName = provider === 'gemini' ? 'Google Gemini' : 'Anthropic Claude';
+    const retryMsg = retryAfter ? ` Please retry in ${Math.ceil(retryAfter)}s.` : ' Please try again later.';
+    const msg = message || `${providerName} API rate limit exceeded (HTTP 429: Quota exceeded).${retryMsg}`;
+    super(msg);
+    this.name = 'AIRateLimitError';
+    this.provider = provider;
+    this.retryAfter = retryAfter;
+  }
+}
+
+export function parseAIRetryDelay(err: unknown): number | undefined {
+  const errMsg = err instanceof Error ? err.message : String(err);
+  const match = errMsg.match(/retryDelay"?\s*:\s*"?(\d+)s?/i) || errMsg.match(/retry in\s*([\d.]+)\s*s/i);
+  if (match) {
+    const sec = parseFloat(match[1]);
+    if (!isNaN(sec) && sec > 0) return sec;
+  }
+  return undefined;
+}
+
+export function isAIRateLimitError(err: unknown): boolean {
+  const errMsg = err instanceof Error ? err.message : String(err);
+  return (
+    errMsg.includes('429') ||
+    errMsg.includes('Quota exceeded') ||
+    errMsg.includes('quota') ||
+    errMsg.includes('rate_limit') ||
+    errMsg.includes('RESOURCE_EXHAUSTED')
+  );
+}
+
 export interface GenerateOptions<T = string> {
   feature: string;
   model?: string;
@@ -27,7 +63,7 @@ export class AIGateway {
 
   constructor() {
     this.gemini = new GoogleGenerativeAI(env.GEMINI_API_KEY || '');
-    this.claude = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY || '' });
+    this.claude = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY || '', dangerouslyAllowBrowser: true });
   }
 
   private detectPromptInjection(prompt: string): boolean {
@@ -52,7 +88,7 @@ export class AIGateway {
       throw new Error('Potential prompt injection detected.');
     }
 
-    const provider = options.provider || 'gemini';
+    let currentProvider: AIProvider = options.provider || 'gemini';
     const inputHash = crypto.createHash('sha256').update(prompt).digest('hex');
     
     let content = '';
@@ -71,7 +107,7 @@ export class AIGateway {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-        if (provider === 'gemini') {
+        if (currentProvider === 'gemini') {
           usedModel = usedModel || 'gemini-3.8-flash';
           const model = this.gemini.getGenerativeModel({ 
             model: usedModel,
@@ -142,7 +178,7 @@ export class AIGateway {
         await supabase.from('ai_usage_logs').insert({
           organization_id: options.organizationId,
           feature: options.feature,
-          provider,
+          provider: currentProvider,
           model: usedModel,
           prompt_version: options.promptVersion || '1.0',
           schema_version: options.schemaVersion,
@@ -157,7 +193,7 @@ export class AIGateway {
         });
 
         return {
-          provider,
+          provider: currentProvider,
           content: finalContent as T,
           usage: {
             promptTokens,
@@ -167,16 +203,43 @@ export class AIGateway {
       } catch (err: unknown) {
         lastError = err;
         const errMsg = err instanceof Error ? err.message : String(err);
-        if (errMsg.includes('429') || errMsg.includes('Quota exceeded') || errMsg.includes('quota')) {
-          // Fast-fail when quota is exhausted so fallback runs immediately
-          break;
+
+        if (isAIRateLimitError(err)) {
+          const retryDelay = parseAIRetryDelay(err);
+
+          // Bounded retry with exponential backoff & jitter if retryDelay is short (<= 5s)
+          if (retryDelay !== undefined && retryDelay <= 5 && attempts < maxRetries) {
+            attempts++;
+            const delayMs = (retryDelay * 1000) + Math.floor(Math.random() * 500);
+            logger.warn(`AI provider (${currentProvider}) rate limited, retrying in ${delayMs}ms...`);
+            await new Promise(r => setTimeout(r, delayMs));
+            continue;
+          }
+
+          // Fallback from Gemini to Claude if Anthropic is configured
+          if (currentProvider === 'gemini' && env.ANTHROPIC_API_KEY && !env.ANTHROPIC_API_KEY.includes('placeholder')) {
+            logger.info('Gemini rate limited; falling back to Claude');
+            currentProvider = 'claude';
+            usedModel = 'claude-3-haiku-20240307';
+            attempts++;
+            continue;
+          }
+
+          // Throw sanitized AIRateLimitError (never expose internal URLs or API keys)
+          throw new AIRateLimitError(currentProvider, retryDelay);
         }
+
         attempts++;
         if (attempts <= maxRetries) {
           logger.warn(`AI request failed (attempt ${attempts}), retrying...`, { error: errMsg });
-          await new Promise(resolve => setTimeout(resolve, 1000 * attempts)); // Backoff
+          const delayMs = Math.min((1000 * Math.pow(2, attempts - 1)) + Math.floor(Math.random() * 500), 5000);
+          await new Promise(resolve => setTimeout(resolve, delayMs));
         }
       }
+    }
+
+    if (isAIRateLimitError(lastError)) {
+      throw new AIRateLimitError(currentProvider, parseAIRetryDelay(lastError));
     }
 
     throw new Error(`AI request failed after ${maxRetries} retries. Last error: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
