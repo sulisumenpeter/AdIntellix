@@ -3,6 +3,7 @@ import { rateLimitRequest, RATE_LIMITS } from '../../../lib/rate-limit';
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '../../../lib/supabase/admin';
 import { createQueue, QUEUE_NAMES } from '../../../lib/queue/client';
+import { ensureOrgFatigueReports, processFatigueDetection } from '../../../lib/intelligence/ad-fatigue-detector';
 
 export async function POST(req: Request) {
   try {
@@ -29,13 +30,28 @@ await requireOrganizationMember(supabase, userId, organizationId);
 await requireResourceOwnership(supabase, 'advertisements', advertisementId, organizationId);
 
 
-    // Enqueue job
-    const queue = createQueue(QUEUE_NAMES.AD_FATIGUE);
-    await queue.add('analyze-fatigue', {
-      organizationId,
-      advertisementId
-    });
-    await queue.close();
+    // Enqueue job when active workers exist; otherwise execute directly
+    let enqueued = false;
+    try {
+      const queue = createQueue(QUEUE_NAMES.AD_FATIGUE);
+      const workerCount = typeof queue.getWorkersCount === 'function'
+        ? await queue.getWorkersCount()
+        : 1;
+      if (workerCount > 0) {
+        await queue.add('analyze-fatigue', {
+          organizationId,
+          advertisementId
+        });
+        enqueued = true;
+      }
+      await queue.close();
+    } catch {
+      // Fallback to direct processing when queue is unavailable
+    }
+
+    if (!enqueued) {
+      await processFatigueDetection(organizationId, advertisementId);
+    }
 
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
@@ -85,9 +101,13 @@ export async function GET(req: Request) {
     // Tenant Isolation: Explicitly verify user belongs to the target organization
     await requireOrganizationMember(supabase, userId, targetOrgId);
 
-    const { data, error } = await supabase
+    const forceRefresh = searchParams.get('refresh') === '1';
+    await ensureOrgFatigueReports(targetOrgId, forceRefresh);
+
+    const admin = createAdminClient();
+    const { data, error } = await admin
       .from('ad_fatigue_reports')
-      .select('*, advertisements(advertiser_name, ad_text)')
+      .select('*, advertisements(advertiser_name, ad_text, headline, is_active, platform)')
       .eq('organization_id', targetOrgId)
       .order('fatigue_score', { ascending: false });
 
@@ -95,7 +115,25 @@ export async function GET(req: Request) {
       throw error;
     }
 
-    return NextResponse.json({ data, organizationId: targetOrgId });
+    const reports = data || [];
+    const fatiguedCount = reports.filter((r) => r.fatigue_status === 'fatigued').length;
+    const warningCount = reports.filter((r) => r.fatigue_status === 'warning').length;
+    const healthyCount = reports.filter((r) => r.fatigue_status === 'healthy').length;
+    const avgScore = reports.length > 0
+      ? Math.round(reports.reduce((sum, r) => sum + (r.fatigue_score || 0), 0) / reports.length)
+      : 0;
+
+    return NextResponse.json({
+      data: reports,
+      organizationId: targetOrgId,
+      summary: {
+        totalReports: reports.length,
+        fatiguedCount,
+        warningCount,
+        healthyCount,
+        avgScore,
+      },
+    });
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
     if (msg.includes('Forbidden')) {

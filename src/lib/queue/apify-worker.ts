@@ -105,20 +105,25 @@ export async function runApifyIngestion(data: ApifyIngestionJobData) {
         creativeHash: creativeHash
       });
 
-      // Enqueue AI analysis safely if queue available; otherwise fallback to direct analysis
+      // Enqueue AI analysis only when active workers are listening; otherwise execute directly
       let enqueued = false;
       try {
         const analysisQueue = createQueue(QUEUE_NAMES.AD_ANALYSIS);
-        await analysisQueue.add('analyze-ad', {
-          organizationId: data.organizationId,
-          advertisementId: adId
-        }, {
-          jobId: `analyze-${adId}`,
-          attempts: 3,
-          backoff: { type: 'exponential', delay: 5000 }
-        });
+        const workerCount = typeof analysisQueue.getWorkersCount === 'function'
+          ? await analysisQueue.getWorkersCount()
+          : 1;
+        if (workerCount > 0) {
+          await analysisQueue.add('analyze-ad', {
+            organizationId: data.organizationId,
+            advertisementId: adId
+          }, {
+            jobId: `analyze-${adId}`,
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 5000 }
+          });
+          enqueued = true;
+        }
         await analysisQueue.close();
-        enqueued = true;
       } catch (qErr) {
         logger.warn('Redis queue unavailable for ad analysis, falling back to direct execution', { error: qErr });
       }

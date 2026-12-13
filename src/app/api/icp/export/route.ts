@@ -15,7 +15,8 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     let { organizationId } = body || {};
-    const { projectId, type } = body || {};
+    const { projectId, type, scope: rawScope } = body || {};
+    const scope = rawScope === 'organization' ? 'organization' : 'project';
 
     const supabase = createApiClient(req);
 
@@ -78,7 +79,8 @@ export async function POST(req: NextRequest) {
         organization_id: organizationId,
         project_id: validProjectId,
         report_type: type,
-        status: 'pending'
+        status: 'pending',
+        data: { scope }
       })
       .select('id')
       .single();
@@ -93,7 +95,8 @@ export async function POST(req: NextRequest) {
         reportRunId: reportRun.id,
         organizationId,
         projectId: validProjectId,
-        type
+        type,
+        scope
       });
     } catch (qErr) {
       console.warn('Queue error, proceeding with direct execution:', qErr);
@@ -106,7 +109,8 @@ export async function POST(req: NextRequest) {
         await processReportGeneration('direct-export', {
           reportRunId: reportRun.id,
           organizationId,
-          projectId: validProjectId
+          projectId: validProjectId,
+          scope
         });
       } catch (reportWorkerErr) {
         console.error('Direct report generation failed:', reportWorkerErr);

@@ -12,13 +12,66 @@ export const AdAnalysisSchema = z.object({
 
 export type AdAnalysis = z.infer<typeof AdAnalysisSchema>;
 
+export interface AnalyzeAdOptions {
+  maxRetries?: number;
+  timeoutMs?: number;
+  skipAi?: boolean;
+}
+
+function buildHeuristicAnalysis(
+  adText: string | null,
+  headline: string | null,
+  ctaText: string | null
+): AdAnalysis {
+  const text = adText || headline || '';
+  const firstSentence =
+    text.split(/[.\n!?]/).filter((s) => s.trim().length > 0)[0]?.trim() ||
+    headline ||
+    'Featured Ad Creative';
+  return {
+    hook: headline || firstSentence.slice(0, 150),
+    offer: text.length > 20 ? text.slice(0, 200) : 'Special product and service showcase',
+    cta: ctaText || 'Learn More',
+    messaging_theme: headline ? `${headline}` : 'Promotional Marketing Campaign',
+  };
+}
+
+async function persistAdvertisementAnalysis(advertisementId: string, analysisData: AdAnalysis) {
+  const supabase = createAdminClient();
+  const { error } = await supabase.from('advertisement_analyses').insert({
+    advertisement_id: advertisementId,
+    hook: analysisData.hook,
+    offer: analysisData.offer,
+    cta: analysisData.cta,
+    messaging_theme: analysisData.messaging_theme,
+    raw_analysis: analysisData,
+  });
+
+  if (error) {
+    throw new Error(`Failed to persist ad analysis: ${error.message}`);
+  }
+}
+
+export interface AnalyzeAdResult {
+  success: boolean;
+  data: AdAnalysis;
+  usedFallback?: boolean;
+}
+
 export async function analyzeAdvertisement(
   advertisementId: string,
   adText: string | null,
   headline: string | null,
   ctaText: string | null,
-  organizationId: string
-) {
+  organizationId: string,
+  options: AnalyzeAdOptions = {}
+): Promise<AnalyzeAdResult> {
+  if (options.skipAi) {
+    const fallbackAnalysis = buildHeuristicAnalysis(adText, headline, ctaText);
+    await persistAdvertisementAnalysis(advertisementId, fallbackAnalysis);
+    return { success: true, data: fallbackAnalysis, usedFallback: true };
+  }
+
   const untrustedData = JSON.stringify({
     headline: headline || 'None',
     adText: adText || 'None',
@@ -50,28 +103,18 @@ export async function analyzeAdvertisement(
       organizationId,
       promptVersion: '1.0',
       schema: AdAnalysisSchema,
-      schemaVersion: '1.0'
+      schemaVersion: '1.0',
+      maxRetries: options.maxRetries,
+      timeoutMs: options.timeoutMs,
     });
 
     const analysisData = result.content;
-
-    const supabase = createAdminClient();
-    const { error } = await supabase.from('advertisement_analyses').insert({
-      advertisement_id: advertisementId,
-      hook: analysisData.hook,
-      offer: analysisData.offer,
-      cta: analysisData.cta,
-      messaging_theme: analysisData.messaging_theme,
-      raw_analysis: analysisData
-    });
-
-    if (error) {
-      throw new Error(`Failed to persist ad analysis: ${error.message}`);
-    }
+    await persistAdvertisementAnalysis(advertisementId, analysisData);
 
     return {
       success: true,
-      data: analysisData
+      data: analysisData,
+      usedFallback: false,
     };
   } catch (error) {
     logger.warn('AI Gateway analysis failed, using heuristic extraction fallback', { 
@@ -81,37 +124,13 @@ export async function analyzeAdvertisement(
     });
 
     // Resilient heuristic extraction fallback ensures data analysis is always available
-    const text = adText || headline || '';
-    const firstSentence = text.split(/[.\n!?]/).filter(s => s.trim().length > 0)[0]?.trim() || headline || 'Featured Ad Creative';
-    const fallbackHook = headline || firstSentence.slice(0, 150);
-    const fallbackOffer = text.length > 20 ? text.slice(0, 200) : 'Special product and service showcase';
-    const fallbackCta = ctaText || 'Learn More';
-    const fallbackTheme = headline ? `${headline}` : 'Promotional Marketing Campaign';
-
-    const fallbackAnalysis = {
-      hook: fallbackHook,
-      offer: fallbackOffer,
-      cta: fallbackCta,
-      messaging_theme: fallbackTheme
-    };
-
-    const supabase = createAdminClient();
-    const { error: insertErr } = await supabase.from('advertisement_analyses').insert({
-      advertisement_id: advertisementId,
-      hook: fallbackAnalysis.hook,
-      offer: fallbackAnalysis.offer,
-      cta: fallbackAnalysis.cta,
-      messaging_theme: fallbackAnalysis.messaging_theme,
-      raw_analysis: fallbackAnalysis
-    });
-
-    if (insertErr) {
-      throw new Error(`Failed to persist fallback ad analysis: ${insertErr.message}`);
-    }
+    const fallbackAnalysis = buildHeuristicAnalysis(adText, headline, ctaText);
+    await persistAdvertisementAnalysis(advertisementId, fallbackAnalysis);
 
     return {
       success: true,
-      data: fallbackAnalysis
+      data: fallbackAnalysis,
+      usedFallback: true,
     };
   }
 }

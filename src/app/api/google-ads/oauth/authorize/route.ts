@@ -22,12 +22,21 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Missing projectId or organizationId' }, { status: 400 });
     }
 
-    // Verify access
-    await requireOrganizationMember(supabase, userId, organizationId);
+    // Verify access (owner/admin only for connecting ad accounts)
+    await requireOrganizationMember(supabase, userId, organizationId, ['owner', 'admin']);
     await requireProjectOwnership(supabase, projectId, organizationId);
 
-    if (!env.GOOGLE_ADS_CLIENT_ID) {
-      return NextResponse.json({ error: 'Google Ads OAuth not configured' }, { status: 500 });
+    const clientId = env.GOOGLE_ADS_CLIENT_ID;
+    const clientSecret = env.GOOGLE_ADS_CLIENT_SECRET;
+    const isPlaceholder = (val?: string) => !val || /^(placeholder|your[_-]|example|dummy|test)/i.test(val);
+
+    if (isPlaceholder(clientId) || isPlaceholder(clientSecret)) {
+      return NextResponse.json(
+        {
+          error: 'Google Ads OAuth credentials are placeholder or not configured yet. Add real GOOGLE_ADS_CLIENT_ID and GOOGLE_ADS_CLIENT_SECRET in .env.local, or use manual API connection below.',
+        },
+        { status: 400 }
+      );
     }
 
     // Encrypted state parameter (AES-256-GCM) with base64url encoding
@@ -38,7 +47,7 @@ export async function GET(req: Request) {
     const redirectUri = `${env.NEXT_PUBLIC_APP_URL}/api/google-ads/oauth/callback`;
     const scope = 'https://www.googleapis.com/auth/adwords';
     
-    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${env.GOOGLE_ADS_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scope)}&access_type=offline&prompt=consent&state=${state}`;
+    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scope)}&access_type=offline&prompt=consent&state=${state}`;
 
     return NextResponse.json({ url: authUrl });
   } catch (error: unknown) {

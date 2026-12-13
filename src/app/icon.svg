@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="adintelix-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#4338CA" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#adintelix-bg)" />
+  <path
+    d="M32 13L17.5 49H25.2L28.1 41.2H35.9L38.8 49H46.5L32 13ZM29.9 35.4L32 29.4L34.1 35.4H29.9Z"
+    fill="#FFFFFF"
+  />
+  <circle cx="49" cy="15" r="4.5" fill="#34D399" />
+</svg>

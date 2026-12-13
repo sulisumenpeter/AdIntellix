@@ -37,15 +37,39 @@ export async function GET(req: Request) {
 
     if (subError) throw subError;
 
-    // Fetch billing events
-    const { data: events, error: eventsError } = await supabase
+    // Fetch billing events (handle databases where optional status column migration hasn't been applied yet)
+    const primaryEventsQuery = await supabase
       .from('billing_events')
       .select('id, paddle_event_id, event_type, status, created_at')
       .eq('organization_id', orgId)
       .order('created_at', { ascending: false })
       .limit(20);
 
-    if (eventsError) throw eventsError;
+    let events = primaryEventsQuery.data;
+    if (primaryEventsQuery.error) {
+      const isMissingStatusColumn =
+        primaryEventsQuery.error.code === '42703' ||
+        primaryEventsQuery.error.message?.includes('billing_events.status');
+      if (!isMissingStatusColumn) {
+        throw primaryEventsQuery.error;
+      }
+
+      const fallbackEventsQuery = await supabase
+        .from('billing_events')
+        .select('id, paddle_event_id, event_type, created_at')
+        .eq('organization_id', orgId)
+        .order('created_at', { ascending: false })
+        .limit(20);
+
+      if (fallbackEventsQuery.error) {
+        throw fallbackEventsQuery.error;
+      }
+
+      events = (fallbackEventsQuery.data || []).map((ev) => ({
+        ...ev,
+        status: 'processed',
+      }));
+    }
 
     return NextResponse.json({ 
       data: {

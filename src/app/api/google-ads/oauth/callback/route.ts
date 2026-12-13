@@ -44,8 +44,8 @@ export async function GET(req: Request) {
       return NextResponse.redirect(`${env.NEXT_PUBLIC_APP_URL}/dashboard/integrations/google-ads?error=State+mismatch`);
     }
 
-    // Verify caller is member of the organization and project belongs to organization
-    await requireOrganizationMember(supabase, sessionUser.id, organizationId);
+    // Verify caller is owner/admin of the organization and project belongs to organization
+    await requireOrganizationMember(supabase, sessionUser.id, organizationId, ['owner', 'admin']);
     await requireProjectOwnership(supabase, projectId, organizationId);
 
     const redirectUri = `${env.NEXT_PUBLIC_APP_URL}/api/google-ads/oauth/callback`;

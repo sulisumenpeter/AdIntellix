@@ -49,7 +49,7 @@ export async function detectAdFatigue(
   const firstObservedDate = new Date(firstDateStr);
   const latestObservedDate = new Date(latestDateStr);
 
-  const ageInDays = Math.floor((latestObservedDate.getTime() - firstObservedDate.getTime()) / (1000 * 3600 * 24));
+  const ageInDays = Math.max(0, Math.floor((latestObservedDate.getTime() - firstObservedDate.getTime()) / (1000 * 3600 * 24)));
   
   if (ageInDays > 30) {
     signalsDetected.push(`Ad is relatively old (${ageInDays} days).`);
@@ -75,6 +75,10 @@ export async function detectAdFatigue(
     if (frequency > 0.8) {
        signalsDetected.push(`Consistently active over the observed period.`);
     }
+  }
+
+  if (signalsDetected.length === 0) {
+    signalsDetected.push(`Fresh creative lifecycle (${ageInDays} ${ageInDays === 1 ? 'day' : 'days'} observed, currently active).`);
   }
 
   let fatigueStatus: 'healthy' | 'warning' | 'fatigued' = 'healthy';
@@ -127,4 +131,52 @@ export async function processFatigueDetection(
   }
 
   return result;
+}
+
+const FATIGUE_BATCH_SIZE = 10;
+const MAX_FATIGUE_ADS_PER_RUN = 50;
+
+export async function ensureOrgFatigueReports(
+  organizationId: string,
+  forceRefresh = false
+): Promise<{ totalAds: number; generatedCount: number }> {
+  const supabase = createAdminClient();
+  const { data: ads, error: adsError } = await supabase
+    .from('advertisements')
+    .select('id')
+    .eq('organization_id', organizationId)
+    .order('created_at', { ascending: false })
+    .limit(MAX_FATIGUE_ADS_PER_RUN);
+
+  if (adsError || !ads || ads.length === 0) {
+    return { totalAds: 0, generatedCount: 0 };
+  }
+
+  let targetAdIds = ads.map((ad) => ad.id);
+
+  if (!forceRefresh) {
+    const { data: existing, error: existingError } = await supabase
+      .from('ad_fatigue_reports')
+      .select('advertisement_id')
+      .eq('organization_id', organizationId)
+      .in('advertisement_id', targetAdIds);
+
+    if (existingError) {
+      throw new Error(`Failed to check existing fatigue reports: ${existingError.message}`);
+    }
+
+    const existingSet = new Set((existing || []).map((row) => row.advertisement_id));
+    targetAdIds = targetAdIds.filter((id) => !existingSet.has(id));
+  }
+
+  let generatedCount = 0;
+  for (let i = 0; i < targetAdIds.length; i += FATIGUE_BATCH_SIZE) {
+    const batch = targetAdIds.slice(i, i + FATIGUE_BATCH_SIZE);
+    const settled = await Promise.allSettled(
+      batch.map((adId) => processFatigueDetection(organizationId, adId))
+    );
+    generatedCount += settled.filter((r) => r.status === 'fulfilled').length;
+  }
+
+  return { totalAds: ads.length, generatedCount };
 }

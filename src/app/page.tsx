@@ -13,6 +13,7 @@ export default function Home() {
         </Link>
         <nav className="hidden md:flex gap-8 items-center text-sm font-medium">
           <Link href="#features" className="text-muted-fg hover:text-foreground transition-colors">Features</Link>
+          <Link href="#privacy-governance" className="text-muted-fg hover:text-foreground transition-colors">Privacy &amp; Security</Link>
           <Link href="/how-it-works" className="text-muted-fg hover:text-foreground transition-colors">How it Works</Link>
           <Link href="/pricing" className="text-muted-fg hover:text-foreground transition-colors">Pricing</Link>
         </nav>
@@ -98,6 +99,112 @@ export default function Home() {
             </div>
           </div>
         </section>
+
+        {/* Privacy & Governance Section */}
+        <section id="privacy-governance" className="py-20 bg-background border-t border-border px-8">
+          <div className="max-w-7xl mx-auto">
+            <div className="max-w-3xl mb-12">
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold tracking-wide uppercase bg-emerald-50 text-emerald-700 border border-emerald-200 mb-4">
+                Data Privacy, Tenant Protection &amp; Governance
+              </span>
+              <h3 className="text-3xl font-bold mb-4 tracking-tight">
+                How AdIntellix Handles Data Privacy &amp; Governance
+              </h3>
+              <p className="text-muted-fg text-base leading-relaxed">
+                Agencies and multi-brand teams trust AdIntellix with connected ad accounts, proprietary campaign briefs, and inbound lead pipelines. Privacy is enforced at the infrastructure, integration, and AI-processing boundaries—not only in the user interface.
+              </p>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-6 mb-12">
+              <div className="p-6 bg-surface rounded-xl border border-border shadow-sm">
+                <div className="flex items-start gap-4 mb-3">
+                  <span className="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Privacy 01
+                  </span>
+                  <h4 className="text-lg font-semibold leading-snug">Database-Enforced Tenant Isolation</h4>
+                </div>
+                <p className="text-muted-fg text-sm leading-relaxed">
+                  Every organization and project workspace is strictly isolated at the persistence layer. Authenticated user membership is verified server-side on every request, forged identity headers are stripped, and one client or organization can never access another tenant&apos;s creatives, briefs, or leads.
+                </p>
+              </div>
+
+              <div className="p-6 bg-surface rounded-xl border border-border shadow-sm">
+                <div className="flex items-start gap-4 mb-3">
+                  <span className="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Privacy 02
+                  </span>
+                  <h4 className="text-lg font-semibold leading-snug">Encrypted &amp; Read-Only Ad Connections</h4>
+                </div>
+                <p className="text-muted-fg text-sm leading-relaxed">
+                  Connected ad-platform credentials and authorization tokens are encrypted at rest inside a dedicated server-side vault and masked from client responses. Ad-account integrations operate under read-only reporting permissions so live campaigns, bids, and budgets are never altered.
+                </p>
+              </div>
+
+              <div className="p-6 bg-surface rounded-xl border border-border shadow-sm">
+                <div className="flex items-start gap-4 mb-3">
+                  <span className="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Privacy 03
+                  </span>
+                  <h4 className="text-lg font-semibold leading-snug">AI Ownership &amp; Input Sanitization</h4>
+                </div>
+                <p className="text-muted-fg text-sm leading-relaxed">
+                  Private brand copy, landing-page content, and lead CSVs are sanitized before analysis and isolated from AI system instructions to prevent prompt tampering. Customer datasets are never pooled across tenants or used to train shared public models on proprietary assets.
+                </p>
+              </div>
+
+              <div className="p-6 bg-surface rounded-xl border border-border shadow-sm">
+                <div className="flex items-start gap-4 mb-3">
+                  <span className="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Privacy 04
+                  </span>
+                  <h4 className="text-lg font-semibold leading-snug">Role Controls &amp; Network Boundaries</h4>
+                </div>
+                <p className="text-muted-fg text-sm leading-relaxed">
+                  Role-based workspace permissions govern who can connect accounts, run exports, or manage billing. Automated landing-page inspections validate external destinations strictly on public web protocols, blocking probes against private or internal networks.
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-surface rounded-xl border border-border shadow-sm overflow-hidden">
+              <div className="px-6 py-4 border-b border-border">
+                <h4 className="text-base font-semibold">Data Lifecycle &amp; Privacy Assurance Matrix</h4>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-background/60 text-muted-fg font-semibold">
+                      <th className="py-3.5 px-6">Data Category</th>
+                      <th className="py-3.5 px-6">Protection Control</th>
+                      <th className="py-3.5 px-6">Governance Outcome</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    <tr>
+                      <td className="py-4 px-6 font-medium text-foreground">Ad Account Tokens</td>
+                      <td className="py-4 px-6 text-muted-fg">Encrypted at rest; strictly server-side access only</td>
+                      <td className="py-4 px-6 text-muted-fg">Zero token exposure in browser state or API reads</td>
+                    </tr>
+                    <tr>
+                      <td className="py-4 px-6 font-medium text-foreground">Inbound Leads &amp; ICP Rules</td>
+                      <td className="py-4 px-6 text-muted-fg">Organization-scoped access + role-gated exports</td>
+                      <td className="py-4 px-6 text-muted-fg">Complete separation between client pipelines</td>
+                    </tr>
+                    <tr>
+                      <td className="py-4 px-6 font-medium text-foreground">Creative Briefs &amp; Copy</td>
+                      <td className="py-4 px-6 text-muted-fg">Sanitized, instruction-isolated AI evaluation</td>
+                      <td className="py-4 px-6 text-muted-fg">Auditable usage tracking without cross-tenant sharing</td>
+                    </tr>
+                    <tr>
+                      <td className="py-4 px-6 font-medium text-foreground">Subscription &amp; Billing State</td>
+                      <td className="py-4 px-6 text-muted-fg">Verified entitlement checks &amp; signed event validation</td>
+                      <td className="py-4 px-6 text-muted-fg">Tamper-resistant access tiers and audit history</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
       <footer className="bg-surface border-t border-border py-12 px-8">
@@ -112,7 +219,7 @@ export default function Home() {
             <span suppressHydrationWarning>&copy; {new Date().getFullYear()}</span>
           </div>
           <div className="flex gap-6">
-            <Link href="#" className="hover:text-foreground transition-colors">Privacy Policy</Link>
+            <Link href="#privacy-governance" className="hover:text-foreground transition-colors">Privacy Policy</Link>
             <Link href="#" className="hover:text-foreground transition-colors">Terms of Service</Link>
             <Link href="#" className="hover:text-foreground transition-colors">Contact</Link>
           </div>

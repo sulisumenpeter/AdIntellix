@@ -137,7 +137,7 @@ export default function ICPManagementPage() {
             </div>
             <h2 className="text-xl font-semibold text-foreground">Ideal Customer Profiles & Rules</h2>
           </div>
-          
+
           {profiles.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center border-2 border-dashed border-border rounded-xl">
               <svg className="w-10 h-10 text-muted-fg mb-3 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
@@ -149,56 +149,57 @@ export default function ICPManagementPage() {
               {profiles.map(p => {
                 const profileRules = rules.filter(r => r.icp_profile_id === p.id);
                 return (
-                <li key={String(p.id)} data-testid={`profile-${String(p.name).replace(/\s+/g, '-')}`} className="border border-border rounded-lg bg-background overflow-hidden flex flex-col">
-                  <div className="flex justify-between font-semibold items-center p-4 bg-surface border-b border-border">
-                    <span className="text-foreground">{String(p.name)}</span>
-                    <button onClick={async () => { await fetch(`/api/icp/profiles?id=${p.id}&organizationId=${orgId}`, { method: 'DELETE', credentials: 'include' }); loadData(); }} className="text-red-600 hover:text-red-800 text-xs font-medium px-2 py-1 rounded hover:bg-red-50 transition-colors">Delete ICP</button>
-                  </div>
-                  
-                  <div className="p-4">
-                    <h3 className="text-xs font-bold text-muted-fg uppercase tracking-wider mb-3">Scoring Rules</h3>
-                    <ul className="flex flex-col gap-2 mb-4">
-                      {profileRules.length === 0 ? (
-                         <li className="text-muted-fg italic text-sm py-2 text-center bg-surface border border-dashed border-border rounded-lg">No rules yet. Add one below.</li>
-                      ) : profileRules.map(r => (
-                        <li key={String(r.id)} className="flex justify-between bg-surface border border-border p-2.5 rounded-lg text-sm items-center hover:shadow-sm transition-shadow">
-                          <span className="text-foreground">
-                            <span className="font-semibold text-indigo-700 capitalize mr-1">{String(r.rule_type).replace('_', ' ')}</span>
-                            <span className="text-muted-fg mx-1">{String(r.operator).replace('_', ' ')}</span>
-                            <span className="font-medium mx-1">&quot;{String(r.value)}&quot;</span>
-                            <span className="text-xs text-muted-fg ml-2 bg-background px-2 py-0.5 border border-border rounded-full">Weight: {String(r.weight)}</span>
-                          </span>
-                          <button onClick={() => handleDeleteRule(String(r.id))} className="text-muted-fg hover:text-red-600 p-1 transition-colors" title="Remove rule" aria-label="Remove rule">
-                            <span className="sr-only">X</span>
-                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                    <form onSubmit={(e) => handleAddRule(e, String(p.id))} className="flex flex-col gap-3 bg-surface p-4 rounded-lg border border-border mt-2">
-                      <div className="text-sm font-semibold text-foreground mb-1">Add New Rule</div>
-                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                        <select name="rule_type" className="bg-background border border-border text-foreground rounded p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500">
-                          <option value="industry">Industry</option>
-                          <option value="company_size">Company Size</option>
-                          <option value="job_title">Job Title</option>
-                          <option value="revenue">Revenue</option>
-                        </select>
-                        <select name="operator" className="bg-background border border-border text-foreground rounded p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500">
-                          <option value="equals">Equals</option>
-                          <option value="contains">Contains</option>
-                          <option value="regex">Regex</option>
-                          <option value="greater_than">Greater Than</option>
-                          <option value="less_than">Less Than</option>
-                        </select>
-                        <input name="value" placeholder="Target Value" required className="bg-background border border-border text-foreground rounded p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500" />
-                        <input name="weight" type="number" placeholder="Weight (e.g. 10)" required className="bg-background border border-border text-foreground rounded p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500" />
-                      </div>
-                      <button type="submit" className="bg-background hover:bg-surface-hover text-foreground border border-border px-3 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm self-end sm:w-auto w-full">Add Rule</button>
-                    </form>
-                  </div>
-                </li>
-              )})}
+                  <li key={String(p.id)} data-testid={`profile-${String(p.name).replace(/\s+/g, '-')}`} className="border border-border rounded-lg bg-background overflow-hidden flex flex-col">
+                    <div className="flex justify-between font-semibold items-center p-4 bg-surface border-b border-border">
+                      <span className="text-foreground">{String(p.name)}</span>
+                      <button onClick={async () => { await fetch(`/api/icp/profiles?id=${p.id}&organizationId=${orgId}`, { method: 'DELETE', credentials: 'include' }); loadData(); }} className="text-red-600 hover:text-red-800 text-xs font-medium px-2 py-1 rounded hover:bg-red-50 transition-colors">Delete ICP</button>
+                    </div>
+
+                    <div className="p-4">
+                      <h3 className="text-xs font-bold text-muted-fg uppercase tracking-wider mb-3">Scoring Rules</h3>
+                      <ul className="flex flex-col gap-2 mb-4">
+                        {profileRules.length === 0 ? (
+                          <li className="text-muted-fg italic text-sm py-2 text-center bg-surface border border-dashed border-border rounded-lg">No rules yet. Add one below.</li>
+                        ) : profileRules.map(r => (
+                          <li key={String(r.id)} className="flex justify-between bg-surface border border-border p-2.5 rounded-lg text-sm items-center hover:shadow-sm transition-shadow">
+                            <span className="text-foreground">
+                              <span className="font-semibold text-indigo-700 capitalize mr-1">{String(r.rule_type).replace('_', ' ')}</span>
+                              <span className="text-muted-fg mx-1">{String(r.operator).replace('_', ' ')}</span>
+                              <span className="font-medium mx-1">&quot;{String(r.value)}&quot;</span>
+                              <span className="text-xs text-muted-fg ml-2 bg-background px-2 py-0.5 border border-border rounded-full">Weight: {String(r.weight)}</span>
+                            </span>
+                            <button onClick={() => handleDeleteRule(String(r.id))} className="text-muted-fg hover:text-red-600 p-1 transition-colors" title="Remove rule" aria-label="Remove rule">
+                              <span className="sr-only">X</span>
+                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      <form onSubmit={(e) => handleAddRule(e, String(p.id))} className="flex flex-col gap-3 bg-surface p-4 rounded-lg border border-border mt-2">
+                        <div className="text-sm font-semibold text-foreground mb-1">Add New Rule</div>
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                          <select name="rule_type" className="bg-background border border-border text-foreground rounded p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500">
+                            <option value="industry">Industry</option>
+                            <option value="company_size">Company Size</option>
+                            <option value="job_title">Job Title</option>
+                            <option value="revenue">Revenue</option>
+                          </select>
+                          <select name="operator" className="bg-background border border-border text-foreground rounded p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500">
+                            <option value="equals">Equals</option>
+                            <option value="contains">Contains</option>
+                            <option value="regex">Regex</option>
+                            <option value="greater_than">Greater Than</option>
+                            <option value="less_than">Less Than</option>
+                          </select>
+                          <input name="value" placeholder="Target Value" required className="bg-background border border-border text-foreground rounded p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500" />
+                          <input name="weight" type="number" placeholder="Weight (e.g. 10)" required className="bg-background border border-border text-foreground rounded p-2 text-sm focus:ring-indigo-500 focus:border-indigo-500" />
+                        </div>
+                        <button type="submit" className="bg-background hover:bg-surface-hover text-foreground border border-border px-3 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm self-end sm:w-auto w-full">Add Rule</button>
+                      </form>
+                    </div>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </div>
@@ -210,7 +211,7 @@ export default function ICPManagementPage() {
             </div>
             <h2 className="text-xl font-semibold text-foreground">Import Leads</h2>
           </div>
-          
+
           <form onSubmit={handleCsvUpload} className="flex flex-col gap-3 bg-background border border-border p-4 rounded-xl">
             <p className="text-sm text-muted-fg mb-1">Upload a CSV containing leads to score them against your active ICP rules.</p>
             <div className="border-2 border-dashed border-border rounded-lg p-4 text-center hover:bg-surface transition-colors cursor-pointer relative">
@@ -220,7 +221,7 @@ export default function ICPManagementPage() {
             </div>
             <button type="submit" className="bg-indigo-600 text-white w-full py-2.5 rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors shadow-sm mt-1">Process Import</button>
           </form>
-          
+
           <div className="mt-auto pt-4 flex justify-center">
             <button onClick={loadData} className="text-sm text-indigo-600 font-medium flex items-center gap-1.5 hover:text-indigo-800 transition-colors">
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
@@ -237,7 +238,7 @@ export default function ICPManagementPage() {
           </div>
           <h2 className="text-xl font-semibold text-foreground">Recently Scored Leads</h2>
         </div>
-        
+
         <div className="overflow-x-auto custom-scrollbar">
           <table className="min-w-full text-left border-collapse">
             <thead>
@@ -275,12 +276,11 @@ export default function ICPManagementPage() {
                     </td>
                     <td className="py-4 px-6">
                       {scoreRow && (
-                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${
-                          String(scoreRow.qualification_status) === 'excellent fit' ? 'bg-green-50 text-green-700 border-green-200' :
+                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${String(scoreRow.qualification_status) === 'excellent fit' ? 'bg-green-50 text-green-700 border-green-200' :
                           String(scoreRow.qualification_status) === 'good fit' ? 'bg-blue-50 text-blue-700 border-blue-200' :
-                          String(scoreRow.qualification_status) === 'poor fit' ? 'bg-red-50 text-red-700 border-red-200' :
-                          'bg-gray-50 text-gray-700 border-gray-200'
-                        }`}>
+                            String(scoreRow.qualification_status) === 'poor fit' ? 'bg-red-50 text-red-700 border-red-200' :
+                              'bg-gray-50 text-gray-700 border-gray-200'
+                          }`}>
                           {String(scoreRow.qualification_status).replace(' fit', '').toUpperCase()}
                         </span>
                       )}

@@ -10,7 +10,7 @@ export default function OrganizationsPage() {
     name: string;
     [key: string]: unknown;
   }
-  
+
   interface OrganizationMember {
     user_id: string;
     organization_id: string;
@@ -27,7 +27,7 @@ export default function OrganizationsPage() {
   const [members, setMembers] = useState<OrganizationMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
+
   const [editingOrg, setEditingOrg] = useState<Organization | null>(null);
   const [editName, setEditName] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -38,16 +38,16 @@ export default function OrganizationsPage() {
     try {
       const { data: orgsData, error: orgsError } = await supabase.from('organizations').select('*');
       if (orgsError) throw orgsError;
-      
+
       setOrganizations(orgsData || []);
-      
+
       if (orgsData && orgsData.length > 0) {
         // By default load members for the first org
         const { data: membersData, error: membersError } = await supabase
           .from('organization_members')
           .select('*, users(email, full_name)')
           .eq('organization_id', orgsData[0].id);
-          
+
         if (membersError) throw membersError;
         setMembers(membersData || []);
       }
@@ -73,7 +73,7 @@ export default function OrganizationsPage() {
         .from('organizations')
         .update({ name: editName })
         .eq('id', editingOrg.id);
-        
+
       if (updateError) throw updateError;
       setEditingOrg(null);
       loadData();
@@ -103,7 +103,7 @@ export default function OrganizationsPage() {
         </div>
       ) : organizations.length === 0 ? (
         <div className="bg-surface border border-border rounded-xl p-12 text-center">
-           <svg className="w-12 h-12 text-muted-fg mx-auto mb-4 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
+          <svg className="w-12 h-12 text-muted-fg mx-auto mb-4 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
           <h3 className="text-lg font-semibold text-foreground mb-1">No Organizations Found</h3>
           <p className="text-muted-fg mb-4">You need to create or join an organization to access these settings.</p>
         </div>
@@ -113,7 +113,7 @@ export default function OrganizationsPage() {
             <div className="bg-surface p-6 rounded-xl border border-border shadow-sm">
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-8 h-8 rounded bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
                 </div>
                 <h4 className="text-lg font-semibold text-foreground">Organization Details</h4>
               </div>
@@ -124,12 +124,12 @@ export default function OrganizationsPage() {
                     <form onSubmit={handleUpdateOrg} className="space-y-3">
                       <div>
                         <label className="block text-xs font-medium text-muted-fg mb-1">Organization Name</label>
-                        <input 
-                          type="text" 
-                          required 
-                          className="w-full bg-background border border-border text-foreground rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-shadow" 
-                          value={editName} 
-                          onChange={(e) => setEditName(e.target.value)} 
+                        <input
+                          type="text"
+                          required
+                          className="w-full bg-background border border-border text-foreground rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-shadow"
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
                         />
                       </div>
                       <div className="flex gap-2 justify-end mt-4">
@@ -167,7 +167,7 @@ export default function OrganizationsPage() {
                 </div>
                 <h4 className="text-lg font-semibold text-foreground">Team Members</h4>
               </div>
-              
+
               <div className="overflow-x-auto">
                 <table className="min-w-full text-left border-collapse">
                   <thead>
@@ -196,11 +196,10 @@ export default function OrganizationsPage() {
                           </div>
                         </td>
                         <td className="py-4 px-6">
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${
-                            m.role === 'owner' ? 'bg-purple-100 text-purple-800 border border-purple-200' :
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${m.role === 'owner' ? 'bg-purple-100 text-purple-800 border border-purple-200' :
                             m.role === 'admin' ? 'bg-indigo-100 text-indigo-800 border border-indigo-200' :
-                            'bg-gray-100 text-gray-800 border border-gray-200'
-                          }`}>
+                              'bg-gray-100 text-gray-800 border border-gray-200'
+                            }`}>
                             {m.role}
                           </span>
                         </td>

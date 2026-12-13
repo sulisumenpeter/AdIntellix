@@ -1,49 +1,91 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import type { AdPattern, LongRunningAd } from '@/lib/intelligence/pattern-detector';
+import { resolveActiveOrgProject } from '@/lib/client/resolve-org-project';
+
+interface PatternSummary {
+  totalAdsCount: number;
+  analyzedAdsCount: number;
+  newlyAnalyzedCount: number;
+}
 
 export default function PatternsPage() {
-  const [projects, setProjects] = useState<{id: string, name: string}[]>([]);
+  const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [orgId, setOrgId] = useState<string>('');
-  
+
   const [patterns, setPatterns] = useState<AdPattern[]>([]);
   const [longRunning, setLongRunning] = useState<LongRunningAd[]>([]);
+  const [summary, setSummary] = useState<PatternSummary | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch('/api/competitor-ads')
-      .then(res => res.json())
-      .then(data => {
-        if (data.organizationId) setOrgId(data.organizationId);
-        if (data.projects) {
-          setProjects(data.projects);
-          if (data.projects.length > 0) {
-            setSelectedProjectId(data.projects[0].id);
+  const loadPatterns = useCallback(async (projId: string, organizationId: string, allowRecovery = true) => {
+    if (!projId || !organizationId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      let currentProjId = projId;
+      let currentOrgId = organizationId;
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const res = await fetch(`/api/competitor-ads/patterns?projectId=${currentProjId}&orgId=${currentOrgId}`);
+        if (res.ok) {
+          const data = await res.json();
+          setPatterns(data.patterns || []);
+          setLongRunning(data.longRunning || []);
+          setSummary(data.summary || null);
+          return;
+        }
+
+        if ((res.status === 403 || res.status === 404) && allowRecovery && attempt === 0) {
+          const resolved = await resolveActiveOrgProject(true);
+          if (
+            resolved.organizationId &&
+            resolved.projectId &&
+            (resolved.organizationId !== currentOrgId || resolved.projectId !== currentProjId)
+          ) {
+            currentOrgId = resolved.organizationId;
+            currentProjId = resolved.projectId;
+            setOrgId(currentOrgId);
+            setProjects(resolved.projects);
+            setSelectedProjectId(currentProjId);
+            continue;
           }
         }
-      });
+
+        const errData = await res.json().catch(() => ({}));
+        setError(errData.error || 'Failed to analyze or load ad patterns');
+        return;
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load ad patterns');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    if (selectedProjectId && orgId) {
-      const loadPatterns = async () => {
-        setLoading(true);
-        try {
-          const res = await fetch(`/api/competitor-ads/patterns?projectId=${selectedProjectId}&orgId=${orgId}`);
-          if (res.ok) {
-            const data = await res.json();
-            setPatterns(data.patterns || []);
-            setLongRunning(data.longRunning || []);
-          }
-        } finally {
-          setLoading(false);
+    let active = true;
+    resolveActiveOrgProject()
+      .then((resolved) => {
+        if (!active) return;
+        setOrgId(resolved.organizationId);
+        setProjects(resolved.projects);
+        setSelectedProjectId(resolved.projectId);
+        if (resolved.projectId && resolved.organizationId) {
+          void loadPatterns(resolved.projectId, resolved.organizationId);
         }
-      };
-      loadPatterns().catch(console.error);
-    }
-  }, [selectedProjectId, orgId]);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : 'Failed to load workspace projects');
+      });
+    return () => {
+      active = false;
+    };
+  }, [loadPatterns]);
 
   const getPatternsByType = (type: string) => patterns.filter(p => p.pattern_type === type);
 
@@ -89,6 +131,8 @@ export default function PatternsPage() {
     );
   };
 
+  const totalPatternMatches = patterns.reduce((acc, p) => acc + (p.occurrence_count || 0), 0);
+
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -96,20 +140,70 @@ export default function PatternsPage() {
           <h3 className="text-2xl font-bold text-foreground">Ad Pattern Intelligence</h3>
           <p className="text-muted-fg mt-1 text-sm">AI-detected recurring strategies, hooks, and themes across competitor ads.</p>
         </div>
-        <div className="w-full sm:w-64">
-          <label className="sr-only">Target Project</label>
-          <select 
-            value={selectedProjectId}
-            onChange={(e) => setSelectedProjectId(e.target.value)}
-            className="w-full bg-background border border-border text-foreground rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-sm"
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+          <div className="w-full sm:w-64">
+            <label className="sr-only">Target Project</label>
+            <select 
+              value={selectedProjectId}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setSelectedProjectId(nextId);
+                try {
+                  localStorage.setItem('selectedProjectId', nextId);
+                } catch {
+                  // Ignore storage access errors
+                }
+                if (nextId && orgId) {
+                  void loadPatterns(nextId, orgId);
+                }
+              }}
+              className="w-full bg-background border border-border text-foreground rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-sm"
+            >
+              {projects.length === 0 && <option value="">No projects available</option>}
+              {projects.map(p => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="button"
+            onClick={() => loadPatterns(selectedProjectId, orgId, true)}
+            disabled={loading || !selectedProjectId || !orgId}
+            className="px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors shadow-sm whitespace-nowrap"
           >
-            {projects.length === 0 && <option value="">No projects available</option>}
-            {projects.map(p => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
+            {loading ? 'Analyzing...' : 'Refresh & Analyze'}
+          </button>
         </div>
       </div>
+
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      {summary && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-testid="pattern-summary-stats">
+          <div className="bg-background border border-border rounded-xl p-4 shadow-sm">
+            <div className="text-xs font-medium text-muted-fg uppercase tracking-wider">Ads Analyzed</div>
+            <div className="text-2xl font-bold text-foreground mt-1">
+              {summary.analyzedAdsCount} <span className="text-sm font-normal text-muted-fg">/ {summary.totalAdsCount}</span>
+            </div>
+          </div>
+          <div className="bg-background border border-border rounded-xl p-4 shadow-sm">
+            <div className="text-xs font-medium text-muted-fg uppercase tracking-wider">Unique Patterns</div>
+            <div className="text-2xl font-bold text-foreground mt-1">{patterns.length}</div>
+          </div>
+          <div className="bg-background border border-border rounded-xl p-4 shadow-sm">
+            <div className="text-xs font-medium text-muted-fg uppercase tracking-wider">Total Occurrences</div>
+            <div className="text-2xl font-bold text-foreground mt-1">{totalPatternMatches}</div>
+          </div>
+          <div className="bg-background border border-border rounded-xl p-4 shadow-sm">
+            <div className="text-xs font-medium text-muted-fg uppercase tracking-wider">Long-Running Ads</div>
+            <div className="text-2xl font-bold text-foreground mt-1">{longRunning.length}</div>
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <div className="flex justify-center items-center py-20">

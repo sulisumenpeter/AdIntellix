@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createQueue, QUEUE_NAMES } from '../../../../lib/queue/client';
 import { requireProjectOwnership } from '../../../../lib/authorization';
+import { sanitizePlainText } from '../../../../lib/security/sanitize';
 
 const leadImportQueue = createQueue(QUEUE_NAMES.ICP_LEAD_IMPORT);
 
@@ -142,7 +143,13 @@ export async function POST(req: NextRequest) {
     for (let i = 0; i < rows.length; i++) {
       const parsed = csvRowSchema.safeParse(rows[i]);
       if (parsed.success) {
-        validRows.push(parsed.data);
+        const sanitizedRow = Object.fromEntries(
+          Object.entries(parsed.data).map(([key, value]) => [
+            key,
+            typeof value === 'string' ? sanitizePlainText(value) : value,
+          ])
+        ) as z.infer<typeof csvRowSchema>;
+        validRows.push(sanitizedRow);
       } else {
         errors.push({ row: i, error: parsed.error.issues });
       }

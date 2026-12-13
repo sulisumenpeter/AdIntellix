@@ -3,6 +3,7 @@ import { createAdminClient } from '../supabase/admin';
 import { aiGateway } from '../ai/ai-gateway';
 import { logger } from '../observability/logger';
 import { PatternDetectorService } from './pattern-detector';
+import { sanitizePlainText } from '../security/sanitize';
 
 export interface CreativeBriefInput {
   organizationId: string;
@@ -24,16 +25,16 @@ export async function scoreCreativeBrief(briefId: string, input: CreativeBriefIn
     // 1. Get historical patterns for this organization
     const patterns = await PatternDetectorService.getPatterns(input.projectId, input.organizationId);
 
-    // 2. Prepare AI prompt
+    // 2. Prepare AI prompt with sanitized, instruction-isolated JSON payload
     const untrustedData = JSON.stringify({
-      concept: input.concept,
-      hook: input.hook,
-      offer: input.offer,
-      cta: input.cta,
-      messagingTheme: input.messagingTheme,
-      format: input.format,
-      targetAudience: input.targetAudience,
-      destinationIntent: input.destinationIntent
+      concept: sanitizePlainText(input.concept),
+      hook: sanitizePlainText(input.hook),
+      offer: sanitizePlainText(input.offer),
+      cta: sanitizePlainText(input.cta),
+      messagingTheme: sanitizePlainText(input.messagingTheme),
+      format: sanitizePlainText(input.format),
+      targetAudience: sanitizePlainText(input.targetAudience),
+      destinationIntent: sanitizePlainText(input.destinationIntent)
     }, null, 2);
 
     const prompt = `

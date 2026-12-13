@@ -2,6 +2,83 @@ import { getSessionUser, requireOrganizationMember, requireProjectOwnership } fr
 import { rateLimitRequest, RATE_LIMITS } from '../../../../lib/rate-limit';
 import { NextResponse } from 'next/server';
 import { PatternDetectorService } from '../../../../lib/intelligence/pattern-detector';
+import { analyzeAdvertisement } from '../../../../lib/intelligence/ad-analyzer';
+import { createAdminClient } from '../../../../lib/supabase/admin';
+
+const ANALYSIS_BATCH_SIZE = 5;
+const MAX_ADS_TO_ANALYZE_PER_REQUEST = 25;
+const AI_BUDGET_MS = 10000;
+
+async function ensureProjectAdsAnalyzed(projectId: string, orgId: string): Promise<{
+  totalAdsCount: number;
+  analyzedAdsCount: number;
+  newlyAnalyzedCount: number;
+}> {
+  const admin = createAdminClient();
+  const { data: ads, error: adsError } = await admin
+    .from('advertisements')
+    .select('id, ad_text, headline, cta_text')
+    .eq('project_id', projectId)
+    .eq('organization_id', orgId)
+    .order('created_at', { ascending: false });
+
+  if (adsError || !ads || ads.length === 0) {
+    return { totalAdsCount: 0, analyzedAdsCount: 0, newlyAnalyzedCount: 0 };
+  }
+
+  const adIds = ads.map((ad) => ad.id);
+  const { data: existingAnalyses, error: analysesError } = await admin
+    .from('advertisement_analyses')
+    .select('advertisement_id')
+    .in('advertisement_id', adIds);
+
+  if (analysesError) {
+    throw new Error(`Failed to check existing ad analyses: ${analysesError.message}`);
+  }
+
+  const analyzedSet = new Set((existingAnalyses || []).map((row) => row.advertisement_id));
+  const pendingAds = ads
+    .filter((ad) => !analyzedSet.has(ad.id))
+    .slice(0, MAX_ADS_TO_ANALYZE_PER_REQUEST);
+
+  let newlyAnalyzedCount = 0;
+  let aiExhausted = false;
+  const deadline = Date.now() + AI_BUDGET_MS;
+
+  for (let i = 0; i < pendingAds.length; i += ANALYSIS_BATCH_SIZE) {
+    const useHeuristicOnly = aiExhausted || Date.now() >= deadline;
+    const batch = pendingAds.slice(i, i + ANALYSIS_BATCH_SIZE);
+    const settled = await Promise.allSettled(
+      batch.map((ad) =>
+        analyzeAdvertisement(
+          ad.id,
+          ad.ad_text ?? null,
+          ad.headline ?? null,
+          ad.cta_text ?? null,
+          orgId,
+          useHeuristicOnly
+            ? { skipAi: true }
+            : { maxRetries: 0, timeoutMs: 5000 }
+        )
+      )
+    );
+
+    for (const outcome of settled) {
+      if (outcome.status === 'fulfilled') {
+        newlyAnalyzedCount += 1;
+        if (outcome.value?.usedFallback) {
+          aiExhausted = true;
+        }
+      }
+    }
+  }
+
+  return {
+    totalAdsCount: ads.length,
+    analyzedAdsCount: Math.min(ads.length, analyzedSet.size + newlyAnalyzedCount),
+    newlyAnalyzedCount,
+  };
+}
 
 export async function GET(request: Request) {
   try {
@@ -32,12 +109,14 @@ export async function GET(request: Request) {
     await requireOrganizationMember(supabase, userId, orgId);
     await requireProjectOwnership(supabase, projectId, orgId);
 
+    const summary = await ensureProjectAdsAnalyzed(projectId, orgId);
     const patterns = await PatternDetectorService.getPatterns(projectId, orgId);
     const longRunning = await PatternDetectorService.getLongRunningAds(projectId, orgId, 14); // e.g. 14 days minimum
 
     return NextResponse.json({ 
       patterns,
-      longRunning
+      longRunning,
+      summary
     });
 
   } catch (error: unknown) {

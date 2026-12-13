@@ -5,7 +5,7 @@ import { createAdminClient } from '../../../lib/supabase/admin';
 
 export async function GET(request: Request) {
   try {
-    const rateLimit = await rateLimitRequest(request as unknown as Parameters<typeof rateLimitRequest>[0], 'competitor-ads_get', RATE_LIMITS.EXPENSIVE);
+    const rateLimit = await rateLimitRequest(request as unknown as Parameters<typeof rateLimitRequest>[0], 'competitor-ads_get', RATE_LIMITS.DEFAULT);
     if (!rateLimit.success) {
       return NextResponse.json({ error: 'Too Many Requests' }, { status: 429, headers: rateLimit.headers });
     }

@@ -14,7 +14,8 @@ const valkeyHostname = (() => {
 export const valkey = new Redis(valkeyUrl, {
   maxRetriesPerRequest: 1,
   enableOfflineQueue: false,
-  connectTimeout: 2000,
+  connectTimeout: 5000,
+  commandTimeout: 3000,
   ...(isValkeyTls && valkeyHostname && { tls: { servername: valkeyHostname } }),
 });
 
