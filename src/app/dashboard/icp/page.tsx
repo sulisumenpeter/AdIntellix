@@ -265,8 +265,8 @@ export default function ICPManagementPage() {
                 return (
                   <tr key={String(l.id)} className="hover:bg-surface-hover transition-colors">
                     <td className="py-4 px-6 font-medium text-foreground">{String(l.name || 'Unknown')}</td>
-                    <td className="py-4 px-6 text-muted-fg">{String(l.company || '—')}</td>
-                    <td className="py-4 px-6 text-muted-fg">{String(l.job_title || '—')}</td>
+                    <td className="py-4 px-6 text-muted-fg">{String(l.company || '-')}</td>
+                    <td className="py-4 px-6 text-muted-fg">{String(l.job_title || '-')}</td>
                     <td className="py-4 px-6 text-center">
                       {scoreRow ? (
                         <span className="font-bold text-foreground text-lg">{String(scoreRow.overall_score)}</span>

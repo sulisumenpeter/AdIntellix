@@ -155,7 +155,7 @@ export default function CompetitorAdsPage() {
         const successText = 'Import started successfully. Ads are being fetched and will appear below automatically.';
         setStatusMessage({
           type: 'success',
-          text: 'Import started successfully! Scraping ads from Facebook Ads Library — new ads will appear below automatically without refreshing.'
+          text: 'Import started successfully! Scraping ads from Facebook Ads Library; new ads will appear below automatically without refreshing.'
         });
         alert(successText);
         setUrl('');
@@ -178,15 +178,15 @@ export default function CompetitorAdsPage() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500" suppressHydrationWarning>
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="space-y-5" suppressHydrationWarning>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-border pb-4">
         <div>
-          <h3 className="text-2xl font-bold text-foreground">Competitor Ad Intelligence</h3>
-          <p className="text-muted-fg mt-1 text-sm">Monitor and analyze your competitors&apos; advertising strategies in real-time.</p>
+          <h3 className="text-xl font-semibold text-foreground tracking-tight">Competitor Ad Intelligence</h3>
+          <p className="text-muted-fg mt-0.5 text-xs">Monitor and analyze your competitors&apos; advertising strategies in real-time.</p>
         </div>
       </div>
 
-      <div className="bg-surface p-6 rounded-xl border border-border shadow-sm space-y-4">
+      <div className="bg-surface p-5 rounded-lg border border-border space-y-3.5">
         <div className="flex items-center gap-2 mb-2">
           <div className="w-8 h-8 rounded bg-indigo-50 text-indigo-600 flex items-center justify-center">
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
@@ -297,12 +297,12 @@ export default function CompetitorAdsPage() {
         )}
       </div>
 
-      <div className="bg-surface rounded-xl border border-border shadow-sm overflow-hidden flex flex-col">
+      <div className="bg-surface rounded-lg border border-border overflow-hidden flex flex-col">
         {/* Table Controls Header */}
-        <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-surface">
-          <div className="flex items-center gap-3">
+        <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-surface">
+          <div className="flex items-center gap-2.5">
             <h4 className="font-semibold text-foreground text-sm">Discovered Competitor Ads</h4>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+            <span className="px-2 py-0.5 rounded text-xs font-medium tabular-nums bg-[#eef2f6] text-[var(--accent-brand)] border border-[#cbd6e0]">
               {ads.length} {ads.length === 1 ? 'ad' : 'ads'}
             </span>
             {isPolling && (
@@ -326,12 +326,12 @@ export default function CompetitorAdsPage() {
 
         <div className="overflow-x-auto custom-scrollbar">
           <table className="min-w-full divide-y divide-border">
-            <thead className="bg-background">
+            <thead className="bg-[var(--bg-subtle)]">
               <tr>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-muted-fg uppercase tracking-wider">Advertiser</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-muted-fg uppercase tracking-wider">Ad Copy</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-muted-fg uppercase tracking-wider">Status</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-muted-fg uppercase tracking-wider">AI Analysis</th>
+                <th className="px-4 py-2.5 text-left text-[11px] font-medium text-muted-fg uppercase tracking-wider">Advertiser</th>
+                <th className="px-4 py-2.5 text-left text-[11px] font-medium text-muted-fg uppercase tracking-wider">Ad Copy</th>
+                <th className="px-4 py-2.5 text-left text-[11px] font-medium text-muted-fg uppercase tracking-wider">Status</th>
+                <th className="px-4 py-2.5 text-left text-[11px] font-medium text-muted-fg uppercase tracking-wider">AI Analysis</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border bg-surface">

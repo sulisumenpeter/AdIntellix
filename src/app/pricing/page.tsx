@@ -250,17 +250,17 @@ export default function PricingPage() {
                   </tr>
                   <tr className="bg-indigo-50/30">
                     <td className="py-4 px-6 border-b border-border text-foreground font-medium">Google Ads Search-Term Intelligence</td>
-                    <td className="py-4 px-6 border-b border-border text-center text-muted-fg">—</td>
+                    <td className="py-4 px-6 border-b border-border text-center text-muted-fg">-</td>
                     <td className="py-4 px-6 border-b border-border text-center"><CheckCircle2 className="w-5 h-5 mx-auto text-green-500" /></td>
                   </tr>
                   <tr className="bg-indigo-50/30">
                     <td className="py-4 px-6 border-b border-border text-foreground font-medium">ICP Scoring & Intelligence</td>
-                    <td className="py-4 px-6 border-b border-border text-center text-muted-fg">—</td>
+                    <td className="py-4 px-6 border-b border-border text-center text-muted-fg">-</td>
                     <td className="py-4 px-6 border-b border-border text-center"><CheckCircle2 className="w-5 h-5 mx-auto text-green-500" /></td>
                   </tr>
                   <tr className="bg-indigo-50/30">
                     <td className="py-4 px-6 border-b border-border text-foreground font-medium">Ad Fatigue Detection</td>
-                    <td className="py-4 px-6 border-b border-border text-center text-muted-fg">—</td>
+                    <td className="py-4 px-6 border-b border-border text-center text-muted-fg">-</td>
                     <td className="py-4 px-6 border-b border-border text-center"><CheckCircle2 className="w-5 h-5 mx-auto text-green-500" /></td>
                   </tr>
                 </tbody>

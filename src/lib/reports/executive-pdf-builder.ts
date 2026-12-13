@@ -86,7 +86,7 @@ function drawChrome(doc: jsPDF, pageNum: number, totalPages: number, payload: Ex
   doc.text(
     isAppendix
       ? `Supporting Technical Records • Scope: ${truncateText(safeText(payload.project.name), 36)}`
-      : 'Confidential — Prepared for Executive Leadership  •  Detailed records available in Appendix PDF',
+      : 'Confidential: Prepared for Executive Leadership  •  Detailed records available in Appendix PDF',
     MARGIN_X,
     FOOTER_Y
   );
@@ -622,7 +622,7 @@ function renderPage2Competitive(doc: jsPDF, payload: ExecutiveReportPayload, dig
     width: chartW,
     height: chartH,
     title: 'Monitored Competitors (Ad Volume)',
-    emptyMessage: 'Data not available — ingest competitor creatives to monitor advertiser share.',
+    emptyMessage: 'Data not available: ingest competitor creatives to monitor advertiser share.',
     items: digest.competitive.advertiserBreakdown,
     barColor: PALETTE.accent,
   });
@@ -635,8 +635,8 @@ function renderPage2Competitive(doc: jsPDF, payload: ExecutiveReportPayload, dig
     title: 'Top Advertising Messages, Offers & CTAs',
     emptyMessage:
       payload.ads.length > 0
-        ? 'Not yet analyzed — run creative pattern analysis to rank competitor themes.'
-        : 'Data not available — no competitor ad copy available yet.',
+        ? 'Not yet analyzed: run creative pattern analysis to rank competitor themes.'
+        : 'Data not available: no competitor ad copy available yet.',
     items: digest.competitive.topMessagesAndOffers,
     barColor: [99, 102, 241],
   });
@@ -861,7 +861,7 @@ function renderPage4LeadQuality(doc: jsPDF, payload: ExecutiveReportPayload, dig
     doc,
     'Page 4  •  Audience & Lead Quality',
     'Lead Potential Breakdown & Data Completeness',
-    'Separating genuine target-market fit from incomplete inbound records — no technical rules or profile IDs',
+    'Separating genuine target-market fit from incomplete inbound records without technical rules or profile IDs',
     y
   );
 
@@ -879,19 +879,19 @@ function renderPage4LeadQuality(doc: jsPDF, payload: ExecutiveReportPayload, dig
       },
       {
         label: 'High Potential',
-        value: lq.totalLeads > 0 ? `${lq.highPotentialCount}` : '—',
+        value: lq.totalLeads > 0 ? `${lq.highPotentialCount}` : '-',
         note: lq.totalLeads > 0 ? `${lq.highPotentialPct}% of total leads` : 'Strong fit tier',
         tone: PALETTE.healthy,
       },
       {
         label: 'Moderate Potential',
-        value: lq.totalLeads > 0 ? `${lq.moderatePotentialCount}` : '—',
+        value: lq.totalLeads > 0 ? `${lq.moderatePotentialCount}` : '-',
         note: lq.totalLeads > 0 ? `${lq.moderatePotentialPct}% of total leads` : 'Partial profile match',
         tone: PALETTE.warning,
       },
       {
         label: 'Low Potential',
-        value: lq.totalLeads > 0 ? `${lq.lowPotentialCount}` : '—',
+        value: lq.totalLeads > 0 ? `${lq.lowPotentialCount}` : '-',
         note:
           lq.totalLeads > 0
             ? `${lq.lowFitFromMissingDataCount} missing info, ${lq.lowFitGenuineCount} poor fit`
@@ -924,7 +924,7 @@ function renderPage4LeadQuality(doc: jsPDF, payload: ExecutiveReportPayload, dig
     width: chartW,
     height: chartH,
     title: 'Lead Potential & Fit Quality',
-    emptyMessage: 'Data not available — import leads to visualize pipeline quality.',
+    emptyMessage: 'Data not available: import leads to visualize pipeline quality.',
     items: tierItems,
     barColor: PALETTE.healthy,
   });
@@ -947,7 +947,7 @@ function renderPage4LeadQuality(doc: jsPDF, payload: ExecutiveReportPayload, dig
     width: chartW,
     height: chartH,
     title: 'Missing Information Impacting Scoring',
-    emptyMessage: 'Data not available — lead field completeness is evaluated once leads exist.',
+    emptyMessage: 'Data not available: lead field completeness is evaluated once leads exist.',
     items: missingItems,
     barColor: PALETTE.warning,
   });
@@ -1088,7 +1088,7 @@ function renderPage5ActionPlan(doc: jsPDF, payload: ExecutiveReportPayload, dige
     doc,
     'Page 5  •  Management Action Plan',
     'Prioritized Opportunities & Next Decisions',
-    'Actions grouped into Immediate, Short-Term, and Strategic horizons — supported strictly by observed evidence',
+    'Actions grouped into Immediate, Short-Term, and Strategic horizons, supported strictly by observed evidence',
     y
   );
 
@@ -1212,7 +1212,7 @@ class AppendixWriter {
       this.doc.setFont('helvetica', 'normal');
       this.doc.setFontSize(7.2);
       const wrappedCols = columns.map((col, ci) =>
-        (this.doc.splitTextToSize(safeText(row[ci], '—'), col.width - 3) as string[]).slice(0, 4)
+        (this.doc.splitTextToSize(safeText(row[ci], '-'), col.width - 3) as string[]).slice(0, 4)
       );
       const maxLines = Math.max(...wrappedCols.map((c) => c.length), 1);
       const rowH = Math.max(6.2, maxLines * 3.5 + 2.6);

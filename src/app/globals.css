@@ -1,28 +1,42 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-newsreader), Georgia, Cambria, "Times New Roman", serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Brand Colors */
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-200: #c7d2fe;
-  --color-brand-300: #a5b4fc;
-  --color-brand-400: #818cf8;
-  --color-brand-500: #6366f1; /* Indigo */
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
-  --color-brand-800: #3730a3;
-  --color-brand-900: #312e81;
-  --color-brand-950: #1e1b4b;
+  /* Dribbble #27130390 Editorial Slate Blue Accent (#3A4958 / #2A485E) */
+  --color-brand-50: #f3f6f9;
+  --color-brand-100: #e5ecf2;
+  --color-brand-200: #cbd6e0;
+  --color-brand-300: #a5bacb;
+  --color-brand-400: #7794ab;
+  --color-brand-500: #4c6c84;
+  --color-brand-600: #2a485e;
+  --color-brand-700: #21394b;
+  --color-brand-800: #1b2f3e;
+  --color-brand-900: #162531;
+  --color-brand-950: #0e1820;
 
-  /* Sidebar Dark Navy */
-  --color-sidebar-bg: #0f172a; /* Slate 900 */
-  --color-sidebar-hover: #1e293b; /* Slate 800 */
-  --color-sidebar-border: #334155; /* Slate 700 */
-  --color-sidebar-fg: #f8fafc;
-  --color-sidebar-muted: #94a3b8;
+  /* Map existing indigo utilities to Editorial Slate Blue across secondary pages */
+  --color-indigo-50: #f3f6f9;
+  --color-indigo-100: #e5ecf2;
+  --color-indigo-200: #cbd6e0;
+  --color-indigo-300: #a5bacb;
+  --color-indigo-400: #7794ab;
+  --color-indigo-500: #4c6c84;
+  --color-indigo-600: #2a485e;
+  --color-indigo-700: #21394b;
+  --color-indigo-800: #1b2f3e;
+  --color-indigo-900: #162531;
+  --color-indigo-950: #0e1820;
+
+  /* Quiet Charcoal Sidebar (#1A1E1F) */
+  --color-sidebar-bg: #1a1e1f;
+  --color-sidebar-hover: #252b2e;
+  --color-sidebar-border: #2e3639;
+  --color-sidebar-fg: #fdfdfd;
+  --color-sidebar-muted: #a8b4ba;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -34,28 +48,63 @@
 }
 
 :root {
-  --background: #f8fafc; /* Very light slate for workspace */
-  --foreground: #0f172a; /* Slate 900 */
-  --surface: #ffffff;
-  --surface-hover: #f1f5f9;
-  --border: #e2e8f0;
-  --muted: #f1f5f9;
-  --muted-fg: #64748b;
-}
+  --bg-paper: #faf9f6;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f3f5;
+  --border-hairline: #dde2e6;
+  --ink-primary: #1a1e1f;
+  --ink-muted: #525c64;
+  --accent-brand: #2a485e;
+  --accent-brand-hover: #1e3546;
+  --accent-brand-soft: #eef2f6;
+  --accent-brand-border: #cbd6e0;
+  --accent-olive: #4d6b53;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #020617; /* Slate 950 */
-    --foreground: #f8fafc; /* Slate 50 */
-    --surface: #0f172a; /* Slate 900 */
-    --surface-hover: #1e293b; /* Slate 800 */
-    --border: #1e293b; /* Slate 800 */
-    --muted: #1e293b;
-    --muted-fg: #94a3b8;
-  }
+  --background: #faf9f6;
+  --foreground: #1a1e1f;
+  --surface: #ffffff;
+  --surface-hover: #f1f3f5;
+  --border: #dde2e6;
+  --muted: #f1f3f5;
+  --muted-fg: #525c64;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.font-display {
+  font-family: var(--font-newsreader), Georgia, Cambria, "Times New Roman", serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(82, 92, 100, 0.25);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(82, 92, 100, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

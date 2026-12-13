@@ -65,11 +65,11 @@ export default function ReportsPage() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-border pb-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Reports & Exports</h1>
-          <p className="text-muted-fg mt-1 text-sm">Generate comprehensive executive PDF intelligence reports and CSV lead-scoring exports across your workspace.</p>
+          <h1 className="text-xl font-semibold text-foreground tracking-tight">Reports &amp; Exports</h1>
+          <p className="text-muted-fg mt-0.5 text-xs">Generate comprehensive executive PDF intelligence reports and CSV lead-scoring exports across your workspace.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {projects.length > 0 && (
@@ -156,18 +156,18 @@ export default function ReportsPage() {
               </div>
               
               {data && (
-                <div className="grid grid-cols-3 gap-3 mb-5">
-                  <div className="flex flex-col bg-background border border-border p-3 rounded-lg shadow-sm">
-                    <span className="text-muted-fg text-xs font-semibold uppercase tracking-wider mb-1">Total Leads</span>
-                    <span className="text-2xl font-bold text-foreground">{String(data.totalLeads || 0)}</span>
+                <div className="grid grid-cols-3 gap-2.5 mb-4 tabular-nums">
+                  <div className="flex flex-col bg-background border border-border p-2.5 rounded-md">
+                    <span className="text-muted-fg text-[11px] font-medium uppercase tracking-wider mb-0.5">Total Leads</span>
+                    <span className="text-xl font-semibold text-foreground">{String(data.totalLeads || 0)}</span>
                   </div>
-                  <div className="flex flex-col bg-background border border-border p-3 rounded-lg shadow-sm">
-                    <span className="text-muted-fg text-xs font-semibold uppercase tracking-wider mb-1">Avg Score</span>
-                    <span className="text-2xl font-bold text-indigo-600">{String(data.averageScore || 0)}</span>
+                  <div className="flex flex-col bg-background border border-border p-2.5 rounded-md">
+                    <span className="text-muted-fg text-[11px] font-medium uppercase tracking-wider mb-0.5">Avg Score</span>
+                    <span className="text-xl font-semibold text-[var(--accent-brand)]">{String(data.averageScore || 0)}</span>
                   </div>
-                  <div className="flex flex-col bg-background border border-border p-3 rounded-lg shadow-sm">
-                    <span className="text-muted-fg text-xs font-semibold uppercase tracking-wider mb-1">Qualified</span>
-                    <span className="text-2xl font-bold text-emerald-600">{String(data.qualifiedLeads || 0)}</span>
+                  <div className="flex flex-col bg-background border border-border p-2.5 rounded-md">
+                    <span className="text-muted-fg text-[11px] font-medium uppercase tracking-wider mb-0.5">Qualified</span>
+                    <span className="text-xl font-semibold text-[#216e4e]">{String(data.qualifiedLeads || 0)}</span>
                   </div>
                   
                   <div className="col-span-3 mt-1">
@@ -197,7 +197,7 @@ export default function ReportsPage() {
                   {Boolean(data.executiveSummary) && (
                     <div className="col-span-3 mt-1 pt-3 border-t border-border">
                       <div className="text-xs font-semibold text-muted-fg uppercase tracking-wider mb-2">
-                        Executive Workspace Snapshot {data.projectName ? `— ${String(data.projectName)}` : ''}
+                        Executive Workspace Snapshot {data.projectName ? `(${String(data.projectName)})` : ''}
                       </div>
                       <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-xs">
                         <div className="bg-background border border-border rounded p-2 text-center">

@@ -375,7 +375,7 @@ export function buildExecutiveDigest(payload: ExecutiveReportPayload): Executive
   const scope: ReportScope = payload.scope === 'organization' ? 'organization' : 'project';
   const scopeLabel =
     scope === 'organization'
-      ? `Entire Organization (${safeText(payload.organization.name)} — ${payload.allProjects.length} project(s))`
+      ? `Entire Organization (${safeText(payload.organization.name)}, ${payload.allProjects.length} project(s))`
       : `Project: ${safeText(payload.project.name)} (${safeText(payload.organization.name)})`;
   const reportingPeriodLabel = computeReportingPeriod(payload);
 
@@ -419,7 +419,7 @@ export function buildExecutiveDigest(payload: ExecutiveReportPayload): Executive
   );
 
   let competitiveNarrative = 'Competitor advertising intelligence is data not available for the selected reporting scope.';
-  let whatCompetitorsEmphasize = 'Data not available — no recurring competitor messages or offers have been analyzed yet.';
+  let whatCompetitorsEmphasize = 'Data not available: no recurring competitor messages or offers have been analyzed yet.';
   let differentiationOpportunity = 'Ingest active competitor ads and run creative pattern detection to identify positioning gaps.';
   const competitiveFindings: string[] = [];
 
@@ -479,7 +479,7 @@ export function buildExecutiveDigest(payload: ExecutiveReportPayload): Executive
         'Competitor creative pattern extraction has not yet analyzed recurring messaging themes, offers, or calls to action.'
       );
       whatCompetitorsEmphasize =
-        'Not yet analyzed — ads are stored in the workspace, but messaging pattern clustering has not been completed.';
+        'Not yet analyzed: ads are stored in the workspace, but messaging pattern clustering has not been completed.';
       differentiationOpportunity =
         'Run competitor pattern analysis to reveal crowded hooks, offers, and under-used positioning angles.';
     }
@@ -649,7 +649,7 @@ export function buildExecutiveDigest(payload: ExecutiveReportPayload): Executive
 
   const classificationSummary: string[] = [];
   if (totalLeads === 0) {
-    classificationSummary.push('No leads evaluated yet — import CRM or campaign leads to measure pipeline fit.');
+    classificationSummary.push('No leads evaluated yet: import CRM or campaign leads to measure pipeline fit.');
   } else {
     if (highPotentialCount > 0) {
       classificationSummary.push(
@@ -811,32 +811,32 @@ export function buildExecutiveDigest(payload: ExecutiveReportPayload): Executive
   const keyFindings: string[] = [];
   if (payload.ads.length > 0) {
     keyFindings.push(
-      `Observed Fact — Competitive Landscape: Monitoring ${payload.ads.length} competitor ad(s) across ${advertiserBreakdown.length} advertiser(s); ${
+      `Observed Fact (Competitive Landscape): Monitoring ${payload.ads.length} competitor ad(s) across ${advertiserBreakdown.length} advertiser(s); ${
         sortedPatterns[0]
           ? `top recurring theme is "${truncateText(safeText(sortedPatterns[0].pattern_value), 48)}"`
           : 'creative message clustering pending'
       }.`
     );
   } else {
-    keyFindings.push('Competitive Landscape: Data not available — no competitor ads tracked in this scope yet.');
+    keyFindings.push('Competitive Landscape: Data not available (no competitor ads tracked in this scope yet).');
   }
 
   if (totalEvalCreatives > 0) {
     keyFindings.push(
-      `System Assessment — Creative Health: ${fatiguedCount} fatigued, ${attentionCount} attention, ${healthyCount} healthy (${totalEvalCreatives} scored; lifecycle signal only).`
+      `System Assessment (Creative Health): ${fatiguedCount} fatigued, ${attentionCount} attention, ${healthyCount} healthy (${totalEvalCreatives} scored; lifecycle signal only).`
     );
   } else {
-    keyFindings.push('Creative Health: Not yet analyzed — no creatives have lifecycle scores recorded.');
+    keyFindings.push('Creative Health: Not yet analyzed (no creatives have lifecycle scores recorded).');
   }
 
   if (totalLeads > 0) {
     keyFindings.push(
-      `Observed Fact — Audience & Lead Quality: ${highPotentialCount} of ${totalLeads} lead(s) (${highPotentialPct}%) qualify as high potential; ${lowPotentialCount} scored low potential${
+      `Observed Fact (Audience & Lead Quality): ${highPotentialCount} of ${totalLeads} lead(s) (${highPotentialPct}%) qualify as high potential; ${lowPotentialCount} scored low potential${
         lowFitFromMissingDataCount > 0 ? ` (${lowFitFromMissingDataCount} impacted by missing profile info)` : ''
       }.`
     );
   } else {
-    keyFindings.push('Audience & Lead Quality: Data not available — no leads imported in this scope.');
+    keyFindings.push('Audience & Lead Quality: Data not available (no leads imported in this scope).');
   }
 
   keyFindings.push(`Paid Search & Conversion Readiness: ${googleAdsStatusNote}`);

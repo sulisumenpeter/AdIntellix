@@ -102,16 +102,16 @@ export default function AdFatiguePage() {
   }, [fetchReports]);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-border pb-4">
         <div>
-          <h3 className="text-2xl font-bold text-foreground">Ad Fatigue Detection</h3>
-          <p className="text-muted-fg mt-1 text-sm">Monitor ad longevity and detect signs of creative exhaustion before performance drops.</p>
+          <h3 className="text-xl font-semibold text-foreground tracking-tight">Ad Fatigue Detection</h3>
+          <p className="text-muted-fg mt-0.5 text-xs">Monitor ad longevity and detect signs of creative exhaustion before performance drops.</p>
         </div>
         <button
           onClick={() => fetchReports(organizationId, true, true)}
           disabled={fetching}
-          className="bg-background text-foreground border border-border px-4 py-2 rounded-lg hover:bg-surface-hover disabled:opacity-50 transition-colors font-medium shadow-sm flex items-center gap-2"
+          className="bg-surface text-foreground border border-border px-3.5 py-1.5 rounded-md hover:bg-surface-hover disabled:opacity-50 transition-colors text-xs font-medium flex items-center gap-2 cursor-pointer"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
           Refresh Data
@@ -125,26 +125,26 @@ export default function AdFatiguePage() {
       )}
 
       {summary && !fetching && (
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4" data-testid="fatigue-summary-stats">
-          <div className="bg-surface border border-border rounded-xl p-4 shadow-sm">
-            <div className="text-xs font-medium text-muted-fg uppercase tracking-wider">Tracked Ads</div>
-            <div className="text-2xl font-bold text-foreground mt-1">{summary.totalReports}</div>
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3" data-testid="fatigue-summary-stats">
+          <div className="bg-surface border border-border rounded-lg p-3.5">
+            <div className="text-[11px] font-medium text-muted-fg uppercase tracking-wider">Tracked Ads</div>
+            <div className="text-xl font-semibold text-foreground mt-1 tabular-nums">{summary.totalReports}</div>
           </div>
-          <div className="bg-surface border border-border rounded-xl p-4 shadow-sm">
-            <div className="text-xs font-medium text-muted-fg uppercase tracking-wider">Fatigued</div>
-            <div className="text-2xl font-bold text-red-600 mt-1">{summary.fatiguedCount}</div>
+          <div className="bg-surface border border-border rounded-lg p-3.5">
+            <div className="text-[11px] font-medium text-muted-fg uppercase tracking-wider">Fatigued</div>
+            <div className="text-xl font-semibold text-[#a62c3b] mt-1 tabular-nums">{summary.fatiguedCount}</div>
           </div>
-          <div className="bg-surface border border-border rounded-xl p-4 shadow-sm">
-            <div className="text-xs font-medium text-muted-fg uppercase tracking-wider">Warning</div>
-            <div className="text-2xl font-bold text-yellow-600 mt-1">{summary.warningCount}</div>
+          <div className="bg-surface border border-border rounded-lg p-3.5">
+            <div className="text-[11px] font-medium text-muted-fg uppercase tracking-wider">Warning</div>
+            <div className="text-xl font-semibold text-[#9a5b13] mt-1 tabular-nums">{summary.warningCount}</div>
           </div>
-          <div className="bg-surface border border-border rounded-xl p-4 shadow-sm">
-            <div className="text-xs font-medium text-muted-fg uppercase tracking-wider">Healthy</div>
-            <div className="text-2xl font-bold text-green-600 mt-1">{summary.healthyCount}</div>
+          <div className="bg-surface border border-border rounded-lg p-3.5">
+            <div className="text-[11px] font-medium text-muted-fg uppercase tracking-wider">Healthy</div>
+            <div className="text-xl font-semibold text-[#216e4e] mt-1 tabular-nums">{summary.healthyCount}</div>
           </div>
-          <div className="bg-surface border border-border rounded-xl p-4 shadow-sm">
-            <div className="text-xs font-medium text-muted-fg uppercase tracking-wider">Avg Score</div>
-            <div className="text-2xl font-bold text-foreground mt-1">{summary.avgScore}<span className="text-sm font-normal text-muted-fg">/100</span></div>
+          <div className="bg-surface border border-border rounded-lg p-3.5">
+            <div className="text-[11px] font-medium text-muted-fg uppercase tracking-wider">Avg Score</div>
+            <div className="text-xl font-semibold text-foreground mt-1 tabular-nums">{summary.avgScore}<span className="text-xs font-normal text-muted-fg">/100</span></div>
           </div>
         </div>
       )}
@@ -173,7 +173,7 @@ export default function AdFatiguePage() {
                     <h3 className="font-bold text-lg text-foreground leading-tight">{report.advertisements?.advertiser_name || 'Unknown Advertiser'}</h3>
                     <div className="text-xs text-muted-fg mt-0.5 flex items-center gap-1.5">
                       <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                      {new Date(report.first_observed_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} &mdash; {new Date(report.latest_observed_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                      {new Date(report.first_observed_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} to {new Date(report.latest_observed_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
                     </div>
                   </div>
                   <div className="ml-auto">
@@ -194,12 +194,12 @@ export default function AdFatiguePage() {
               </div>
               <div className="w-full md:w-80 bg-background border border-border p-5 rounded-lg flex flex-col">
                 <div className="flex items-center justify-between mb-4 pb-4 border-b border-border">
-                  <span className="text-sm font-semibold text-foreground">Fatigue Score</span>
-                  <div className={`text-2xl font-bold ${report.fatigue_score < 40 ? 'text-green-600' :
-                    report.fatigue_score < 75 ? 'text-yellow-600' :
-                      'text-red-600'
+                  <span className="text-xs font-semibold text-foreground">Fatigue Score</span>
+                  <div className={`text-xl font-semibold tabular-nums ${report.fatigue_score < 40 ? 'text-[#216e4e]' :
+                    report.fatigue_score < 75 ? 'text-[#9a5b13]' :
+                      'text-[#a62c3b]'
                     }`}>
-                    {report.fatigue_score}<span className="text-sm text-muted-fg font-normal">/100</span>
+                    {report.fatigue_score}<span className="text-xs text-muted-fg font-normal">/100</span>
                   </div>
                 </div>
                 <div className="space-y-2 flex-1">

@@ -344,7 +344,7 @@ export default function LandingPageMatchPage() {
             <div>
               <p className="font-semibold text-indigo-950 text-sm">
                 {analysisState === 'submitting' ? 'Submitting analysis job...' :
-                  analysisState === 'pending' ? 'Analysis queued in background — waiting for worker...' :
+                  analysisState === 'pending' ? 'Analysis queued in background, waiting for worker...' :
                     'Analyzing ad congruence with live landing page...'}
               </p>
               <p className="text-xs text-indigo-700 mt-0.5">
