@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AdIntelix | How the lead scoring worker ranks prospects
 
-## Getting Started
+Sales teams need to explain why a prospect fits their ideal customer profile. This case study follows one background job through the advertising workspace, from a queued lead ID to a weighted score and a breakdown of the rules that contributed to it.
 
-First, run the development server:
+## Architecture
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```mermaid
+flowchart TD
+    A[Redis and BullMQ] --> B[Lead scoring worker]
+    B --> C{Valid payload?}
+    C -->|No| D[Fail job]
+    C -->|Yes| E[Load profile and lead by organisation]
+    F[Supabase rules] --> G[Evaluate weighted matches]
+    E --> G
+    G --> H[Insert into lead_scores]
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Implementation decisions
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**Run processing separately from the web server.** The [queue client](src/lib/queue/client.ts) connects to Redis. A separate [worker process](src/workers/index.ts) consumes import, scoring and reporting jobs. This lets processing continue independently of a browser session and introduces a second process to monitor.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+**Check ownership before scoring.** The [scoring handler](src/workers/icp-lead-scoring.worker.ts) validates the payload with Zod and filters both profile and lead lookups by organisation. These checks matter because the worker uses a privileged Supabase client.
 
-## Learn More
+**Explain the number.** The handler records contributions by rule ID and rounds the earned share of possible points to a percentage. A lead earning 7 of 10 possible points scores 70. With zero possible points the handler returns zero, so an empty ruleset needs separate attention.
 
-To learn more about Next.js, take a look at the following resources:
+## Run locally
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Use Node.js 22 and npm from the repository root. For scoring, provision test Redis and Supabase instances with the profile, lead, rule and score tables. Review [environment configuration](src/lib/env.ts) and export `REDIS_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` in the worker shell. Keep the service key server-side.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```sh
+npm install
+npm run dev
+```
 
-## Deploy on Vercel
+Open [the web app](http://localhost:3000). Run `npm run worker` in a second terminal. For a controlled check, queue a scoring job with a test lead and profile from the same organisation. Compare the inserted `lead_scores` row with the expected weights, then repeat with an unrelated organisation and verify the lookup fails.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Run `npm run build` to check the production build.
