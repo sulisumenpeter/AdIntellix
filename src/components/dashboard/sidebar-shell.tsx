@@ -22,6 +22,11 @@ const ANALYTICS_LINKS: NavItem[] = [
     icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />,
   },
   {
+    href: '/dashboard/organic-reach',
+    label: 'Organic Reach',
+    icon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M3 11l16-7v16L3 13v-2zm4 3l2 6h3l-2-5M22 9v6" />,
+  },
+  {
     href: '/dashboard/competitor-ads',
     label: 'Competitor Ads',
     icon: (
