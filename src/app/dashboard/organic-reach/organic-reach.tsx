@@ -21,12 +21,41 @@ function localData(raw:string|null):LocalData {
   return {drafts:drafts.slice(0,200),signals:value.signals.filter(validSignal).slice(0,200)};
  }catch{return EMPTY;}
 }
-export default function OrganicReach({storageScope}:{storageScope:string}){
+export default function OrganicReach({storageScope,cloudAvailable=false}:{storageScope:string;cloudAvailable?:boolean}){
  const [service,setService]=useState<Service>('automation');
  const [market,setMarket]=useState<Market>('Nigeria');
  const [site,setSite]=useState('https://sulisumen.com.ng/');
  const [data,setData]=useState<LocalData>(EMPTY);
  const [loaded,setLoaded]=useState(false);
+ const [cloudVersion,setCloudVersion]=useState(0);
+ const [cloudOrg,setCloudOrg]=useState<string|null>(null);
+ const [syncing,setSyncing]=useState(false);
+ async function cloudSync(mode:'load'|'save'){
+  if(!cloudAvailable||syncing)return;
+  setSyncing(true);
+  try{
+   const selected=localStorage.getItem('adintelix_org_id')||null;
+   if(selected&&cloudOrg&&selected!==cloudOrg){setMessage('Your organization changed. Reload this page before syncing.');return;}
+   const org=selected||cloudOrg||null;
+   const validOrg=org&&/^[a-f0-9-]{36}$/i.test(org)?org:undefined;
+   if(mode==='save'&&!window.confirm('Save these browser records to your authorized organization workspace?'))return;
+   const res=mode==='load'?await fetch('/api/organic-reach/workspace'+(validOrg?'?organizationId='+encodeURIComponent(validOrg):''),{credentials:'same-origin'}):
+    await fetch('/api/organic-reach/workspace',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({organizationId:validOrg,expectedVersion:cloudVersion,data})});
+   const out=await res.json();
+   if(!res.ok){setMessage(out.error||'Cloud sync unavailable. Local records preserved.');return;}
+   if(out.organizationId)setCloudOrg(out.organizationId);
+   if(mode==='load'){
+    if(!out.record){setCloudVersion(0);setMessage('No saved workspace yet; your local records remain.');return;}
+    if(data.drafts.length||data.signals.length){
+     // Export local material first, and require an explicit decision before replacing it.
+     if(!window.confirm('Loading the cloud workspace replaces this browser copy. Export your local records first if you need them. Load saved version?'))return;
+    }
+    const parsed=localData(JSON.stringify(out.record.data));update(parsed);setCloudVersion(out.record.version);setMessage('Saved workspace loaded.');
+   }else{setCloudVersion(out.record.version);setMessage('Workspace saved to the isolated cloud database.');}
+  }catch{setMessage('Cloud sync unavailable. Local records preserved.');}
+  finally{setSyncing(false);}
+ }
+
  const [message,setMessage]=useState('');
  const [signalDraft,setSignalDraft]=useState('');
  const [receipt,setReceipt]=useState<Record<string,string>>({});
@@ -102,9 +131,9 @@ export default function OrganicReach({storageScope}:{storageScope:string}){
  return <div className="max-w-6xl mx-auto space-y-6 pb-10">
   <div className="flex flex-wrap justify-between gap-4 items-end">
    <div><h1 className="text-3xl sm:text-4xl font-semibold tracking-tight">Organic Reach</h1><p className="mt-2 text-muted-fg max-w-2xl">Get your services in front of relevant business owners without buying ad space.</p></div>
-   <button className={secondary} onClick={exportData} disabled={!loaded}>Export campaign records</button>
+   <div className="flex flex-wrap gap-2">{cloudAvailable&&<><button className={secondary} disabled={!loaded||syncing} onClick={()=>cloudSync('load')}>Load saved records</button><button className={secondary} disabled={!loaded||syncing} onClick={()=>cloudSync('save')}>Save to workspace</button></>}<button className={secondary} onClick={exportData} disabled={!loaded}>Export campaign records</button></div>
   </div>
-  <div className="rounded-xl border border-border bg-background p-4 text-sm"><strong>Free placement pilot.</strong> No Meta or Google distribution, automated messages, paid ads or guaranteed reach. Drafts and owner-entered receipts stay in this browser; nothing publishes automatically.</div>
+  <div className="rounded-xl border border-border bg-background p-4 text-sm"><strong>Free placement pilot.</strong> No Meta or Google distribution, automated messages, paid ads or guaranteed reach. Drafts and owner-entered receipts {cloudAvailable?'can be saved to your workspace as well.':'stay in this browser.'} Nothing publishes automatically.</div>
   <section className={panel}>
    <h2 className="text-xl font-semibold">1. Choose what to promote</h2>
    <div className="mt-4 grid md:grid-cols-3 gap-4">

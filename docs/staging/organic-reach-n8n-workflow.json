@@ -1,0 +1,143 @@
+{
+  "name": "AdIntellix Organic Reach - STAGING read-only discovery",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "organic-reach-stage-discover",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1befeb43-dd0e-44f5-8425-be5061be5ab6",
+      "name": "Authenticated staging trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const id=$json.query?.id; if(typeof id!=='string'||!/^[-a-f0-9]{36}$/i.test(id)) throw new Error('Invalid request ID'); return [{json:{requestId:id}}];"
+      },
+      "id": "1f9916cf-fb56-4166-aa28-3edf469bb850",
+      "name": "Validate request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://community.n8n.io/c/jobs/13.rss",
+        "options": {
+          "timeout": 7000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "xml"
+            }
+          }
+        }
+      },
+      "id": "1558ed87-127f-4eb2-97ea-7d0a0d2f28f7",
+      "name": "Read fixed public feed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const xml=$json.xml; if(typeof xml!=='string'||xml.length>1048576||!/<rss\\b/i.test(xml)||/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('Unexpected source'); return [{json:{ok:true,requestId:$('Validate request').first().json.requestId,source:'https://community.n8n.io/c/jobs/13.rss',fetchedAt:new Date().toISOString(),xml}}];"
+      },
+      "id": "42e6b745-8ff6-479e-8966-89786f2f6d88",
+      "name": "Validate source receipt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "firstIncomingItem",
+        "options": {}
+      },
+      "id": "56dd1eb0-9a46-40bf-8523-6b9d16afccff",
+      "name": "Return receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        960,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Authenticated staging trigger": {
+      "main": [
+        [
+          {
+            "node": "Validate request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate request": {
+      "main": [
+        [
+          {
+            "node": "Read fixed public feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read fixed public feed": {
+      "main": [
+        [
+          {
+            "node": "Validate source receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate source receipt": {
+      "main": [
+        [
+          {
+            "node": "Return receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "executionTimeout": 15
+  }
+}
