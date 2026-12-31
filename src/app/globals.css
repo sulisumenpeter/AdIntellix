@@ -3,7 +3,7 @@
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-display: var(--font-newsreader), Georgia, Cambria, "Times New Roman", serif;
-  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Dribbble #27130390 Editorial Slate Blue Accent (#3A4958 / #2A485E) */
   --color-brand-50: #f3f6f9;
